@@ -34,7 +34,7 @@ const DEF = [
     help: ['Clic: agarrar / soltar', 'Rueda: gancho arriba y abajo'] },
   { id: 'grua', name: 'Grúa móvil', model: Q.crane, mass: 3600, ride: 0.95, speed: 9, acc: 4.8, turn: 1, w: [[1.35, 3], [1.35, -3.3], [-1.35, 3], [-1.35, -3.3]],
     boxes: [[1.45, 0.5, 4.1, 0, 1.05, 0], [1.1, 0.7, 1.6, 0, 2.3, -1.4], [1.35, 0.92, 0.68, 0, 1.33, 3.55], [1.65, 0.35, 3.8, 0, 0.6, 0]], top: 3, home: [-21, 24, -2], crane: true, minR: 5.5, maxR: 18, slew: 0.6, slewA: 0.7, reachV: 4.5, cam: [25, 0.55],
-    help: ['Clic: agarrar / soltar', 'Rueda: gancho arriba y abajo'] },
+    help: ['Clic: agarrar / soltar', 'Rueda: gancho arriba y abajo', 'Frená para desplegar la pluma'] },
   { id: 'aplanadora', name: 'Aplanadora', model: Q.roller, mass: 2800, ride: 0.95, speed: 7, acc: 5.5, turn: 1.2, tank: true, w: [[1.2, 1.8], [1.05, -1.5], [-1.2, 1.8], [-1.05, -1.5]],
     boxes: [[1.4, 0.5, 2.6, 0, 0.95, 0], [0.72, 0.5, 1.4, 0, 1.55, -1.65], [0.95, 0.95, 0.85, 0, 2.65, -0.72]], top: 3.6, home: [17, 13, -2.2], cam: [14, 0.55],
     help: ['Pasá por arriba para alisar', 'Sirve para los últimos retoques'] },
@@ -79,7 +79,10 @@ DEF.forEach((d, i) => {
     scene.add(m.hookMesh, m.rope);
   }
   if (d.id === 'excavadora') m.limbs = [limb(m, [0.3, 0.35, 2]), limb(m, [0.25, 0.3, 1.4])];
-  if (d.id === 'grua') m.limbs = [limb(m, [0.4, 0.45, 8])];
+  if (d.id === 'grua') { // fold: 1 = pluma guardada. El contacto de la punta la frena contra el piso si vuelca
+    m.limbs = [limb(m, [0.4, 0.45, 8])]; m.punta = { p: new C.Vec3(0, 20, 0), r: 0.4, s: 0.03 }; m.contacts.push(m.punta);
+    Object.assign(m, { fold: 1, andando: 0, cae: 0, riesgo: 0, peso: 0, volc: false });
+  }
   machines.push(m);
 });
 export const byId = Object.fromEntries(machines.map((m) => [m.id, m]));
@@ -90,13 +93,14 @@ export function sendHome(m) {
   const b = m.body;
   machines.forEach((c) => { if (c.cargo === m) release(c, true); });
   if (m.cargo) release(m, true);
+  if (m.id === 'grua') Object.assign(m, { fold: 1, ang: 0, angV: 0, cae: 0, volc: false, riesgo: 0 });
   b.position.set(m.home[0], terrain.height(m.home[0], m.home[1]) + m.ride + 0.3, m.home[1]);
   b.quaternion.setFromEuler(0, m.home[2], 0); b.velocity.setZero(); b.angularVelocity.setZero(); b.wakeUp();
 }
 export const heading = (b) => { const f = b.quaternion.vmult(C.Vec3.UNIT_Z); return Math.atan2(f.x, f.z); };
 export function straighten(m) {
   if (m.fixed) return raise(m);
-  const b = m.body, y = heading(b);
+  const b = m.body, y = heading(b); m.volc = false;
   b.position.y += 1.8; b.quaternion.setFromEuler(0, y, 0); b.velocity.setZero(); b.angularVelocity.setZero(); b.wakeUp(); audio.jump();
 }
 export function jump(m) {
@@ -264,6 +268,8 @@ function guardArm(m, old, pose, segs) {
   if (m.stuck) return;
   const v = Math.max(Math.abs(m.angV) * hit.d, m.body.velocity.length());
   bump(m, hit, v);
+  if (m.volc) return; // se está cayendo: no se queda colgada en el aire
+  if (m.fold !== old.fold) m.espera = 1.5; // la pluma no tiene lugar para desplegarse: prueba de nuevo en un rato
   Object.assign(m, old); m.angV *= -0.25; pose(); hit = test();
   if (!hit) return;
   if (m.freeP && !m.carrier && m.freeP.distanceTo(m.body.position) < 2) {
@@ -305,7 +311,7 @@ function drive(m) {
   // Ayuda para no volcar por accidente: la endereza suavemente según la pendiente del piso
   if (up.y > 0.15 && !m.carrier && (m.ground || m.bodyGround)) {
     terrain.topNormal(b.position.x, b.position.z, b.position.y - 0.5, nn); up.cross(nn, ax);
-    b.angularVelocity.addScaledVector(14 * DT, ax, b.angularVelocity);
+    b.angularVelocity.addScaledVector(14 * DT * (m.volc ? 0 : 1 - clamp((m.riesgo || 0) * 1.6 - 0.6, 0, 1)), ax, b.angularVelocity);
     const sp = b.angularVelocity.dot(up); up.scale(sp, ax); b.angularVelocity.vsub(ax, nn);
     b.angularVelocity.addScaledVector(-2.5 * DT, nn, b.angularVelocity);
   }
@@ -355,8 +361,43 @@ function craneClick(m, aim, say) {
 const HOIST = 3.2, HOIST_AUTO = 4.5;
 // Velocidad para recorrer `e` arrancando y frenando de a poco (máximo v, aceleración a)
 const ease = (e, v, a) => Math.sign(e) * Math.min(v, Math.sqrt(1.4 * a * Math.abs(e)), Math.abs(e) * 2.6);
+// Pluma de la grúa móvil. Al andar sin carga se acorta, mira al frente y baja; parada y con los soportes apoyados, hace lo inverso
+const suave = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+function plegar(m, dt) {
+  const mueve = m.input.t || Math.abs(m.v) > 1;
+  m.andando = mueve ? m.andando + dt : 0; m.espera = (m.espera || 0) - dt;
+  if (!m.cargo && !m.auto && m.player && m.andando > 0.35) m.guardar = true;
+  if (m.legs >= 1 && !mueve || m.cargo) m.guardar = false;
+  const f = m.fold;
+  if (m.volc || m.espera > 0) return;
+  if (m.guardar) { if (f < 0.5) m.fold = Math.min(0.5, f + 0.6 * dt); else if (Math.abs(m.ang) < 0.06) m.fold = Math.min(1, f + 0.45 * dt); if (m.fold === 1 && f < 1) audio.clank(); }
+  else if (f > 0 && m.legs >= 1) m.fold = Math.max(0, f - 0.22 * dt);
+}
+function posarPluma(m) {
+  const p = m.mdl, r = m.rad + 0.9, H = 13.5, L = Math.hypot(r, H), baja = suave(m.fold * 2 - 1);
+  p.turret.rotation.y = m.ang; p.boom.rotation.x = -(Math.atan2(H, r) * (1 - baja) + 0.06 * baja);
+  p.extend(L + (7.5 - L) * Math.max(suave(m.fold * 1.25), suave(m.cae)));
+}
+// Sin soportes la grúa se apoya solo en las ruedas. riesgo: lo que tira la carga dividido lo que sostiene su propio peso
+function vuelco(m) {
+  const e = m.cargo, b = m.body, suelto = 1 - (m.legs || 0);
+  m.riesgo = 0;
+  if (e) {
+    const w = m.peso * suelto; b.pointToLocalFrame(fr.set(m.tip.x, m.tip.y, m.tip.z), loc);
+    for (const [d, c] of [[Math.abs(loc.x), 1.35], [loc.z, 3], [-loc.z, 3.3]]) m.riesgo = Math.max(m.riesgo, (w * (d - c)) / (b.mass * -G.gravity * c));
+    if (w > 0) { fr.set(0, -w, 0); rp.set(m.tip.x - b.position.x, m.tip.y - b.position.y, m.tip.z - b.position.z); b.applyForce(fr, rp); }
+  }
+  b.quaternion.vmult(C.Vec3.UNIT_Y, up);
+  if (m.riesgo > 1 && up.y < 0.97 && !m.volc) { m.volc = true; audio.creak(); m.player && m.player.say('¡Se vuelca la grúa!'); }
+  else if (m.riesgo > 0.6 && !m.volc && G.time > (m.avisoT || 0)) { m.avisoT = G.time + 5; audio.bad(); m.player && m.player.say('¡Cuidado! Sin los soportes, la carga puede volcar la grúa'); }
+  b.quaternion.vmult(C.Vec3.UNIT_Z, f); // hacia adelante o atrás no da la vuelta: levanta la cola, suelta la carga y vuelve a caer sobre las ruedas
+  if (m.volc && e && (up.y < 0.7 || Math.abs(f.y) > 0.3)) { release(m); if (Math.abs(f.y) > 0.3) b.angularVelocity.scale(0.2, b.angularVelocity); }
+  if (m.volc && up.y > 0.985 && m.riesgo < 1 && b.angularVelocity.length() < 0.3) m.volc = false;
+}
 function crane(m, aim, inp, dt) {
   const p = m.mdl, off = m.fixed ? 0 : -0.8, old = { ang: m.ang, rad: m.rad };
+  if (!m.fixed) { old.fold = m.fold; plegar(m, dt); m.cae = to(m.cae, m.volc && !m.cargo ? 1 : 0, (m.volc ? 1.2 : 0.4) * dt); }
+  const plegada = !m.fixed && (m.guardar || m.fold >= 0.5), lista = m.fixed || m.fold < 0.05;
   if (m.fallen) { if (m.falling) fall(m, dt); return; }
   if (m.fixed) {
     m.hitT -= dt; m.damage = Math.max(0, m.damage - 0.04 * dt);
@@ -364,11 +405,13 @@ function crane(m, aim, inp, dt) {
   }
   let tx = aim && aim.x, tz = aim && aim.z;
   if (m.auto) {
-    const e = m.auto.ent; m.auto.t += dt;
+    const e = m.auto.ent; if (lista) m.auto.t += dt;
     if (e.gone || e.carrier || m.auto.t > 25 || e.body.type !== C.Body.DYNAMIC) m.auto = null;
     else { attachPoint(e, att); tx = att.x; tz = att.z; }
   }
-  if (tx !== undefined && tx !== null) {
+  if (plegada) { m.angV = to(m.angV, ease(-m.ang, 1.5, 2), 2.5 * dt); m.radV = 0; }
+  else if (m.volc) { m.angV = 0; m.radV = 0; }
+  else if (tx !== undefined && tx !== null) {
     m.body.pointToLocalFrame(new C.Vec3(tx, m.body.position.y, tz), loc);
     const lz = loc.z - off, e = wrap(Math.atan2(loc.x, lz) - m.ang);
     m.angV = to(m.angV, ease(e, m.slew, m.slewA), m.slewA * dt);
@@ -389,18 +432,16 @@ function crane(m, aim, inp, dt) {
     m.mesh.position.copy(m.body.position); m.mesh.quaternion.copy(m.body.quaternion); m.mesh.updateMatrixWorld(true);
     p.trolley.getWorldPosition(m.tip);
   } else {
-    guardArm(m, old, () => {
-      const r = m.rad + 0.9, H = 13.5, L = Math.hypot(r, H);
-      p.turret.rotation.y = m.ang; p.boom.rotation.x = -Math.atan2(H, r); p.extend(L);
-    }, () => { p.boom.getWorldPosition(wa); p.inner.getWorldPosition(m.tip); return blocked(m, wa, m.tip); });
-    brazoPesado(m, old, () => { const r = m.rad + 0.9; p.turret.rotation.y = m.ang; p.boom.rotation.x = -Math.atan2(13.5, r); p.extend(Math.hypot(r, 13.5)); }, () => { p.boom.getWorldPosition(wa); p.inner.getWorldPosition(m.tip); return [[wa, m.tip, 0.45, 1]]; }, dt);
+    guardArm(m, old, () => posarPluma(m), () => { p.boom.getWorldPosition(wa); p.inner.getWorldPosition(m.tip); return blocked(m, wa, m.tip); });
+    brazoPesado(m, old, () => posarPluma(m), () => { p.boom.getWorldPosition(wa); p.inner.getWorldPosition(m.tip); return [[wa, m.tip, 0.45, 1]]; }, dt);
     p.boom.getWorldPosition(wa); p.inner.getWorldPosition(m.tip); moveLimb(m.limbs[0], wa, m.tip, 8);
+    m.body.pointToLocalFrame(new C.Vec3(m.tip.x, m.tip.y, m.tip.z), m.punta.p);
   }
   if (m.clankT > 0) m.clankT -= dt;
 
   if (m.auto) {
     const near = Math.hypot(m.hook.x - att.x, m.hook.z - att.z);
-    if (near < 1.6) {
+    if (near < 1.6 && lista) {
       m.hy = to(m.hy, att.y, HOIST_AUTO * dt);
       if (Math.abs(m.hy - att.y) < 0.35 && Math.abs(m.hook.y - att.y) < 1.5) {
         const e = m.auto.ent;
@@ -409,15 +450,18 @@ function crane(m, aim, inp, dt) {
       }
     }
   } else if (m.lift) { m.hy = to(m.hy, m.lift, HOIST * dt); if (m.hy >= m.lift - 0.01 || (inp && inp.lift)) m.lift = 0; }
-  if (inp && inp.lift) m.hy += inp.lift * HOIST * dt;
+  if (inp && inp.lift && lista) m.hy += inp.lift * HOIST * dt;
   if (m.cargo && hooks.minHook) { const h = hooks.minHook(m.cargo, m); if (h && m.hy < h) m.hy = to(m.hy, h, HOIST_AUTO * dt); }
-  m.hy = Math.max(terrain.height(m.hook.x, m.hook.z) + 0.3, Math.min(m.hy, m.tip.y - 1.5));
+  // guardada, el gancho va recogido bajo la punta y después vuelve a la altura que tenía
+  const g = m.fixed ? 0 : suave(m.fold * 2 - 0.6), hy = g > 0 ? m.hy + (m.tip.y - 1.1 - m.hy) * g : m.hy;
+  if (lista) m.hy = Math.max(terrain.height(m.hook.x, m.hook.z) + 0.3, Math.min(m.hy, m.tip.y - 1.5));
 
   if (m.cargo) { attachPoint(m.cargo, att); m.hook.set(att.x, att.y, att.z); }
   else {
     const k = Math.min(1, dt * 5), tx2 = m.tip.x, tz2 = m.tip.z;
     m.hv.x += ((tx2 - m.hook.x) * 9 - m.hv.x * 3) * dt; m.hv.z += ((tz2 - m.hook.z) * 9 - m.hv.z * 3) * dt;
-    m.hook.x += m.hv.x * dt; m.hook.z += m.hv.z * dt; m.hook.y += (m.hy - m.hook.y) * Math.min(1, k * 2);
+    m.hook.x += m.hv.x * dt; m.hook.z += m.hv.z * dt; m.hook.y += (Math.min(hy, m.tip.y - 1.1) - m.hook.y) * Math.min(1, k * 2);
+    if (g > 0) { const q = g >= 1 ? 1 : 1 - Math.exp(-14 * g * dt); m.hook.x += (tx2 - m.hook.x) * q; m.hook.z += (tz2 - m.hook.z) * q; m.hv.multiplyScalar(1 - q); if (g >= 1) m.hook.y = hy; }
   }
   const hp = m.hookMesh.position.copy(m.hook); hp.y += 0.1;
   m.rope.position.addVectors(m.tip, hp).multiplyScalar(0.5);
@@ -426,7 +470,7 @@ function crane(m, aim, inp, dt) {
 }
 function ropeForce(m) {
   const e = m.cargo;
-  if (!e) return;
+  if (!e) { m.peso = 0; return; }
   const b = e.body, ms = b.mass;
   attachPoint(e, att); att.vsub(b.position, rp);
   const dx = m.tip.x - att.x, dy = m.tip.y - att.y, dz = m.tip.z - att.z, d = Math.hypot(dx, dy, dz) || 1, L = m.tip.y - m.hy;
@@ -435,7 +479,9 @@ function ropeForce(m) {
     const vr = (fr.x * dx + fr.y * dy + fr.z * dz) / d;
     const T = clamp(ms * ((d - L) * 90 - vr * 9), 0, ms * 90);
     fr.set((dx / d) * T, (dy / d) * T, (dz / d) * T); b.applyForce(fr, rp);
-  }
+    m.peso += ((dy / d) * T - m.peso) * 6 * DT;
+  } else m.peso -= m.peso * 6 * DT;
+  m.peso = Math.min(m.peso, ms * 30);
   const w = hooks.wind && hooks.wind(b.position.y);
   if (w) { fr.set(w.x * ms, 0, w.z * ms); b.applyForce(fr); }
   fr.set(-b.velocity.x * ms * 0.7, -b.velocity.y * ms * 0.2, -b.velocity.z * ms * 0.7); b.applyForce(fr);
@@ -593,13 +639,13 @@ function mixCement(m, aim, inp, dt, say) {
 
 /* ---------- Actualización ---------- */
 export function preStep() {
-  for (const m of machines) { drive(m); if (m.crane) ropeForce(m); if (m.limbs) empujar(m); }
+  for (const m of machines) { drive(m); if (m.crane) { ropeForce(m); if (!m.fixed) vuelco(m); } if (m.limbs) empujar(m); }
   for (const m of machines) if (m.limbs) for (const l of m.limbs) {
     const p = l.b.position, k = Math.hypot(l.to.x - p.x, l.to.y - p.y, l.to.z - p.z) > 5;
     if (k) { p.copy(l.to); l.b.velocity.setZero(); } else l.to.vsub(p, l.b.velocity), l.b.velocity.scale(1 / DT, l.b.velocity);
     const v = l.b.velocity.length(); if (v > 14) l.b.velocity.scale(14 / v, l.b.velocity);
     l.b.quaternion.copy(l.q); l.b.aabbNeedsUpdate = true;
-    l.b.collisionFilterMask = m.cargo ? 0 : ~SIN; // con carga, que no se enganche con lo que cuelga
+    l.b.collisionFilterMask = m.cargo || m.fold > 0.05 || m.volc ? 0 : ~SIN; // con carga, que no se enganche con lo que cuelga
   }
   const e = byId.excavadora, a = e.arm, t = e.tool;
   a.velocity.set(clamp((t.x - a.position.x) / DT, -14, 14), clamp((t.y - 0.4 - a.position.y) / DT, -14, 14), clamp((t.z - a.position.z) / DT, -14, 14));
@@ -625,7 +671,7 @@ export function updateMachine(m, player, dt) {
   else if (m.id === 'cemento') mixCement(m, aim, inp, dt, say);
   else if (m.id === 'aplanadora') { p.drum.rotation.x = m.spin / p.drumR; p.front.rotation.y = m.steer * 0.6; }
   else if (m.id === 'grua') { // los estabilizadores bajan al quedarse quieta con alguien manejando o con carga
-    const quiet = (player || m.cargo) && !m.input.t && !m.input.s && Math.abs(m.v) < 0.5 && m.ground >= 3;
+    const quiet = (player || m.cargo || m.fold < 0.5) && !m.volc && !m.input.t && !m.input.s && Math.abs(m.v) < 0.5 && !m.carrier && (m.ground >= 2 || m.bodyGround) && m.body.quaternion.vmult(C.Vec3.UNIT_Y).y > 0.8; // alcanza con dos ruedas: en terreno desparejo alguna queda en el aire
     m.legs = to(m.legs || 0, quiet ? 1 : 0, (quiet ? 0.9 : 1.8) * dt); if (m.legs !== m.legs0) p.outrig((m.legs0 = m.legs));
   }
   if (m.crane) { if (inp && inp.click) craneClick(m, aim, say); crane(m, aim, inp, dt); }

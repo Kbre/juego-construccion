@@ -189,7 +189,7 @@ export function crane() {
   const mid = part([sect(sec(0.32, 0.38), 1, '#ffe267', [0, 0, -0.5])], boom), midCap = part([sect(sec(0.37, 0.43), 0.16, DARK, [0, 0, 0])], boom);
   const inner = part([sect(sec(0.25, 0.3), 7, '#fff0a0', [0, 0, -3.5])], boom), head = part([prof([[-0.35, 0.34], [0.2, 0.34], [0.3, 0.1], [0.12, -0.5], [-0.12, -0.5], [-0.35, -0.3]], 0.52, '#e8453c'), cyl(0.24, 0.24, 0.62, DARK, [0, -0.32, 0.02], Z, 14), cyl(0.2, 0.2, 0.62, DARK, [0, 0.3, -0.05], Z, 14)], boom);
   const extend = (L) => { const M = 6.9 + (L - 6.9) * 0.5; mid.position.z = M; mid.scale.z = M - 5; midCap.position.z = M; inner.position.z = L; inner.scale.z = (L - M + 1) / 7; head.position.z = L; };
-  hyd(H, turret, [0, 0.4, 0.85], boom, [0, -0.42, 3], 0.2, 1.95); extend(15); outrig(0);
+  hyd(H, turret, [0, 0.4, 0.1], boom, [0, -0.42, 3], 0.2, 2.0); extend(15); outrig(0);
   return { root, wheels: w, wheelR: 0.78, steerN: 4, turret, boom, inner, extend, outrig, hyd: H };
 }
 
