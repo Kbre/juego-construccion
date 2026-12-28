@@ -53,10 +53,12 @@ class Player {
     this.yaw = m.fixed ? 2.5 : heading(m.body); this.pitch = m.cam[1]; this.manual = 0; this.snap = true;
     this.off = m.fixed ? { x: 12, z: 8 } : { x: 0, z: 0 };
     if (!m.fixed) { const h = heading(m.body), d = m.id === 'cemento' ? -7 : 7; this.off = { x: Math.sin(h) * d, z: Math.cos(h) * d }; }
-    this.quieto = true; this.mov = 0; // el brazo no se mueve hasta que se apunte de nuevo
+    this.quieto = true; this.mov = 0; this.pausa = 0; // el brazo no se mueve hasta que se apunte de nuevo
     this.infoKey = ''; drawBar();
   }
 }
+// Al mover la cámara el brazo se queda quieto: vuelve a seguir al mouse cuando se lo mueve, pasado 1 segundo
+const congelar = (p) => { if (!p.keysAim) { p.quieto = true; p.mov = 0; p.pausa = 1; } };
 const players = [new Player(0), new Player(1)];
 const active = () => players.slice(0, st.n);
 setToast((t) => active().forEach((p) => p.say(t)));
@@ -105,11 +107,11 @@ cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); m
 cv.addEventListener('pointerup', (e) => { if (e.button === 0) mouse.l = false; else mouse.r = false; });
 cv.addEventListener('pointermove', (e) => {
   const p = players[0];
-  if (mouse.r) { p.yaw -= (e.clientX - mouse.x) * 0.006; p.pitch = clamp(p.pitch + (e.clientY - mouse.y) * 0.004, 0.12, 1.4); p.manual = 3; }
+  if (mouse.r) { p.yaw -= (e.clientX - mouse.x) * 0.006; p.pitch = clamp(p.pitch + (e.clientY - mouse.y) * 0.004, 0.12, 1.4); p.manual = 3; congelar(p); }
   else {
     const d = Math.abs(e.clientX - mouse.x) + Math.abs(e.clientY - mouse.y);
     if (d > 2) p.keysAim = false;
-    if ((p.mov += d) > 12) p.quieto = false;
+    if (!(p.pausa > 0) && (p.mov += d) > 12) p.quieto = false;
   }
   mouse.x = e.clientX; mouse.y = e.clientY;
 });
@@ -117,6 +119,7 @@ cv.addEventListener('wheel', (e) => { e.preventDefault(); mouse.wheel -= Math.si
 const ax = (a, b) => (down.has(a) ? 1 : 0) - (down.has(b) ? 1 : 0), any = (...k) => k.some((c) => down.has(c)), hits = (...k) => k.some((c) => hit.has(c));
 function readInput(dt) {
   const [a, b] = players, solo = st.n === 1, I = a.inp;
+  if (a.pausa > 0 && !mouse.r) a.pausa -= dt;
   const two = (p, inp) => {
     const x = ax('KeyJ', 'KeyL'), z = ax('KeyI', 'KeyK');
     if (x || z || inp.click) p.quieto = false;
@@ -134,7 +137,7 @@ function readInput(dt) {
   if (mouse.wheel) { if (a.m.crane || a.m.id === 'excavadora') a.wl = clamp((a.wl || 0) + mouse.wheel * 0.09, -0.4, 0.4); else a.zoom = clamp(a.zoom * (1 - mouse.wheel * 0.08), 0.6, 1.9); }
   if (a.wl) { I.lift += Math.sign(a.wl) * 1.4; a.wl = Math.abs(a.wl) <= dt ? 0 : a.wl - Math.sign(a.wl) * dt; }
   I.hold = mouse.l || (solo && down.has('KeyP')); I.click = mouse.click || (solo && hits('KeyP')); I.turbo = any('Space') || (solo && down.has('Enter'));
-  const cy = ax('KeyQ', 'KeyE'); if (cy) { a.yaw += cy * 1.9 * dt; a.manual = 3; }
+  const cy = ax('KeyQ', 'KeyE'); if (cy) { a.yaw += cy * 1.9 * dt; a.manual = 3; congelar(a); }
   if (I.click) a.quieto = false;
   if (solo) two(a, I);
   for (let i = 0; i < 7; i++) if (hits('Digit' + (i + 1), 'Numpad' + (i + 1))) a.take(machines[i]);
@@ -143,7 +146,7 @@ function readInput(dt) {
   if (hits('KeyH') || (solo && hits('KeyN'))) audio.horn();
   if (hits('KeyT') || (solo && hits('KeyB'))) arreglar(a.m);
   if (hits('KeyX') || (solo && hits('Period'))) jump(a.m);
-  if (hits('KeyC')) { a.zoom = a.zoom < 0.9 ? 1 : a.zoom < 1.2 ? 1.5 : 0.65; }
+  if (hits('KeyC')) { congelar(a); a.zoom = a.zoom < 0.9 ? 1 : a.zoom < 1.2 ? 1.5 : 0.65; }
   if (hits('KeyG')) moon();
   if (!solo) {
     const J = b.inp;
@@ -165,7 +168,7 @@ function updateCam(p, dt) {
   p.manual -= dt;
   if (!m.fixed && Math.abs(m.v) > 0.7 && p.manual < 0 && m.body.quaternion.vmult(C.Vec3.UNIT_Y).y > 0.4) p.yaw += clamp(wrap(heading(m.body) - p.yaw) * 1.8, -1.6, 1.6) * dt;
   // V (o coma): la cámara gira sola hacia el objetivo
-  if (p.buscar > 0 || down.has(p.i ? 'Comma' : 'KeyV') || (st.n === 1 && down.has('Comma'))) { p.buscar = (p.buscar || 0) - dt; const y = haciaObjetivo(p); if (y !== null) { p.yaw += clamp(wrap(y - p.yaw) * 4, -2.6, 2.6) * dt; p.manual = Math.max(p.manual, 1.5); } }
+  if (p.buscar > 0 || down.has(p.i ? 'Comma' : 'KeyV') || (st.n === 1 && down.has('Comma'))) { p.buscar = (p.buscar || 0) - dt; const y = haciaObjetivo(p); if (y !== null) { congelar(p); p.yaw += clamp(wrap(y - p.yaw) * 4, -2.6, 2.6) * dt; p.manual = Math.max(p.manual, 1.5); } }
   v3.set(b.x, b.y + 1.5, b.z);
   if (m.fixed) v3.set(9, 2.5, -4);
   if (m.crane) v3.lerp(m.hook, m.fixed ? 0.22 : 0.3);
