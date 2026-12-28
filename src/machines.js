@@ -393,6 +393,15 @@ function vuelco(m) {
   else if (m.riesgo > 0.6 && !m.volc && G.time > (m.avisoT || 0)) { m.avisoT = G.time + 5; audio.bad(); m.player && m.player.say('¡Cuidado! Sin los soportes, la carga puede volcar la grúa'); }
   b.quaternion.vmult(C.Vec3.UNIT_Z, f); // hacia adelante o atrás no da la vuelta: levanta la cola, suelta la carga y vuelve a caer sobre las ruedas
   if (m.volc && e && (up.y < 0.7 || Math.abs(f.y) > 0.3)) { release(m); if (Math.abs(f.y) > 0.3) b.angularVelocity.scale(0.2, b.angularVelocity); }
+  // Volcar la rompe bastante, más cuanto más pesa la carga: a la segunda vuelta queda averiada
+  if (e) m.pasado = e.mass / b.mass;
+  const tumbada = up.y < 0.6, giro = b.angularVelocity.length();
+  m.giroM = tumbada ? Math.max(m.giroM || 0, giro) : 0; // tocó el piso cuando el giro se frena de golpe
+  if (!m.tumbo && !m.carrier && !m.rota && (tumbada ? giro < m.giroM * 0.6 || giro < 0.3 : m.volc && Math.abs(f.y) > 0.3)) {
+    m.tumbo = true; const p = b.position;
+    G.golpes.push([m, 0, false, 1, 1, (tumbada ? 0.5 : 0.3) + 0.35 * clamp(m.pasado || 0, 0, 1)]);
+    audio.thud(12, 3000); G.shakes.push({ x: p.x, z: p.z, a: 0.4 }); puff(p.x, p.y, p.z, 26, '#e6cfa8', { speed: 5, size: 0.35, spread: 3, g: 2 });
+  } else if (m.tumbo && up.y > 0.95 && Math.abs(f.y) < 0.2) { m.tumbo = false; m.pasado = 0; }
   if (m.volc && up.y > 0.985 && m.riesgo < 1 && b.angularVelocity.length() < 0.3) m.volc = false;
 }
 function crane(m, aim, inp, dt) {
