@@ -15,7 +15,8 @@ const MAQ = [7.5, 15], CAIDA_M = [12, 18], CAIDA_C = [10.5, 16]; // [umbral, agu
 const sucio = Object.assign(mat.clone(), { color: new THREE.Color('#c4bcb0') }), quemado = Object.assign(mat.clone(), { color: new THREE.Color('#77716b') }), vidrioRoto = Object.assign(glassMat.clone(), { color: new THREE.Color('#3b4750') });
 const rotos = []; // { e, piezas, sacado }
 const rnd = (a) => (Math.random() - 0.5) * 2 * a, vx = new THREE.Vector3(), qx = new THREE.Quaternion();
-const nombre = (e) => (e.isMachine ? (e.id === 'volcador' || e.id === 'cemento' ? 'el ' : 'la ') + e.name.toLowerCase() : T[e.tipo][2]);
+const OTROS = { bloque: 'el bloque suelto', escombro: 'el escombro', pedazo: 'los pedazos', techo: 'el techo', antena: 'la antena', puente: 'el tramo' };
+export const nombre = (e) => (e.isMachine ? (e.id === 'volcador' || e.id === 'cemento' ? 'el ' : 'la ') + e.name.toLowerCase() : e.smash ? 'la bola' : OTROS[e.kind] || (T[e.tipo] ? T[e.tipo][2] : 'lo que está ahí'));
 const decir = (t) => machines.forEach((m) => m.player && m.player.say(t));
 
 export function iniciarDanio() {

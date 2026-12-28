@@ -352,7 +352,11 @@ export function release(m, silent) {
 }
 function craneClick(m, aim, say) {
   if (m.fallen) { audio.bad(); return say('Primero hay que levantar la grúa'); }
-  if (m.cargo) return release(m);
+  if (m.cargo) {
+    const no = hooks.tapado && hooks.tapado(m.cargo); // el lugar está ocupado: no suelta
+    if (no) { audio.bad(); return say(no); }
+    return release(m);
+  }
   if (m.auto) { m.auto = null; return; }
   let best = null, bd = 4;
   const ok = (e) => e !== m && !e.fixed && !e.carrier && (e.root || e.body.type === C.Body.DYNAMIC);

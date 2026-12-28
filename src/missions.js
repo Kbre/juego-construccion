@@ -4,6 +4,7 @@ import * as M from './models.js';
 import { C, terrain, ents, scene, G, addEntity, plant, removeEntity, boxShape, boxCorners, setStatic, setDynamic, uproot, puff, CONFETI } from './world.js';
 import { machines, byId, hooks, release, sendHome, DUMP, MIX, TRUCK_CAP, TABLERO } from './machines.js';
 import { lecciones, quitarAro } from './aprender.js';
+import { nombre } from './danio.js';
 import { proxima, usa, TOTAL } from './turnos.js';
 import { SITE } from './terrain.js';
 import { audio } from './audio.js';
@@ -36,6 +37,7 @@ const slab = new THREE.Mesh(new THREE.BoxGeometry(SITE * 2, 0.2, SITE * 2), new 
 slab.position.y = Y0 - 0.1; slab.receiveShadow = true; scene.add(slab);
 const ghostMat = new THREE.MeshBasicMaterial({ color: '#4cff7a', transparent: true, opacity: 0.35, depthWrite: false });
 const ghosts = Array.from({ length: 6 }, () => { const g = new THREE.Mesh(new THREE.BoxGeometry(B, BH, B), ghostMat); g.visible = false; scene.add(g); return g; });
+const rojoMat = ghostMat.clone(); rojoMat.color.set('#ff3b30');
 
 /* ---------- Bloques ---------- */
 let colorI = 0;
@@ -122,12 +124,47 @@ function placedOne(e) {
   else if (e.kind === 'puente') armado() && toastAll('¡Puente armado! Ahora hay que probarlo');
   else if (wallsUp()) toastAll(d.puente ? '¡Pilares listos! Ahora los tramos' : '¡Paredes listas! Ahora falta el techo');
 }
-hooks.released = (e, m) => {
-  const p = e.body.position, near = Math.max(Math.abs(p.x), Math.abs(p.z)) < SITE;
-  let best = null, bd = e.kind === 'techo' ? 4 : e.kind === 'bloque' ? 2.7 : 3.2;
+/* Lugar ocupado: algo (que no sea parte del edificio) se mete en el espacio de la pieza */
+const O0 = new C.Vec3(), dif = new C.Vec3(), pw = new C.Vec3(), qw = new C.Quaternion(), eje = new C.Vec3();
+function medida(q) { // mitad de cada lado, con un margen para lo que apenas roza
+  const d = obra.def, h = q === 'techo' ? [(d.nx * B) / 2, 0.6, (d.nz * B) / 2] : q === 'puente' ? [M.TR.l / 2, 0.8, M.TR.w / 2] : q === 'antena' ? [0.8, 1.3, 0.8] : [B / 2, BH / 2, B / 2];
+  return [h[0] - 0.2, h[1] - 0.1, h[2] - 0.2];
+}
+const cajas = {};
+function toca(b, s, h, sube) {
+  dif.set(b.position.x - s.x, b.position.y - s.y - sube, b.position.z - s.z);
+  if (dif.length() > b.boundingRadius + Math.hypot(...h)) return false;
+  const caja = (cajas[h] ||= new C.Box(new C.Vec3(...h))).convexPolyhedronRepresentation;
+  return b.shapes.some((f, i) => {
+    b.quaternion.vmult(b.shapeOffsets[i], pw); pw.vadd(dif, pw); b.quaternion.mult(b.shapeOrientations[i], qw);
+    const c = f.convexPolyhedronRepresentation || (f.faces && f);
+    if (c) return caja.findSeparatingAxis(c, O0, NOROT, pw, qw, eje);
+    const r = f.radius || 0.3; return Math.hypot(Math.max(0, Math.abs(pw.x) - h[0]), Math.max(0, Math.abs(pw.y) - h[1]), Math.max(0, Math.abs(pw.z) - h[2])) < r;
+  });
+}
+function estorbo(s, e, q = e.kind) {
+  const h = medida(q), ex = byId.excavadora, sube = q === 'puente' ? 0.55 : 0; // el tramo es fino: también cuenta lo que esté parado encima
+  for (const o of ents) if (o !== e && !o.slot && !o.tween && !o.fixed && o.kind !== 'base' && o.body.shapes.length && toca(o.body, s, h, sube)) return o;
+  return ex !== e && [ex.arm, ...ex.limbs.map((l) => l.b)].some((b) => toca(b, s, h, sube)) ? ex : null; // el brazo de la excavadora también molesta
+}
+function lugarPara(e) {
+  const p = e.body.position; let best = null, bd = e.kind === 'techo' ? 4 : e.kind === 'bloque' ? 2.7 : 3.2;
   for (const s of targets(e)) { const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < bd) { bd = d; best = s; } }
+  return best;
+}
+hooks.tapado = (e) => { const s = lugarPara(e), o = s && estorbo(s, e); return o ? `¡Lugar ocupado! Primero sacá ${nombre(o)}` : ''; };
+// Si todos los lugares que siguen están ocupados, lo primero que hay que sacar
+function estorboHint() {
+  if (!obra.siteReady || obra.done) return null;
+  const w = wallsUp(), t = !w ? free() : obra.def.puente || obra.roofSlot.ent ? obra.extra.filter((s) => !s.ent) : obra.def.escuela ? [] : [obra.roofSlot];
+  const q = !w ? 'bloque' : obra.def.puente ? 'puente' : obra.roofSlot.ent ? 'antena' : 'techo', c = machines.map((m) => m.crane && m.cargo).find((e) => e && targets(e).length);
+  let o = null; for (const s of t) { const x = estorbo(s, c || null, q); if (!x) return null; o ||= x; }
+  return o;
+}
+hooks.released = (e, m) => {
+  const p = e.body.position, near = Math.max(Math.abs(p.x), Math.abs(p.z)) < SITE, best = lugarPara(e);
   e.gentle = false;
-  if (best) return put(e, best);
+  if (best) return estorbo(best, e) ? undefined : put(e, best); // si la grúa la perdió sobre algo, cae como cualquier cosa
   if (!near || obra.done) return;
   if (rafaga > 0.2 && e.filled && obra.siteReady) { e.gentle = true; return toastAll('¡El viento lo corrió! Probá cuando se calme'); }
   if (e.kind === 'bloque' && !e.filled) toastAll('¡Ese bloque está vacío! Llenalo con cemento');
@@ -333,8 +370,8 @@ export function updateMissions(dt, carrying) {
   if (obra.def.escuela) aprender(dt);
   // Fantasmas verdes: dónde se puede apoyar lo que lleva la grúa
   const c = carrying.find((e) => targets(e).length), t = c ? targets(c) : [];
-  ghosts.forEach((g, i) => { const s = t[i]; g.visible = !!s; if (s) { const q = c.kind, z = q === 'techo' ? [obra.def.nx, 0.5, obra.def.nz] : q === 'puente' ? [M.TR.l / B, 0.22, M.TR.w / B] : q === 'antena' ? [0.4, 2.3, 0.4] : [1, 1, 1]; g.position.set(s.x, s.y + (q === 'antena' ? 1.4 : 0), s.z); g.scale.set(...z); } });
-  ghostMat.opacity = 0.28 + 0.14 * Math.sin(performance.now() / 180);
+  ghosts.forEach((g, i) => { const s = t[i]; g.visible = !!s; if (s) { g.material = estorbo(s, c) ? rojoMat : ghostMat; const q = c.kind, z = q === 'techo' ? [obra.def.nx, 0.5, obra.def.nz] : q === 'puente' ? [M.TR.l / B, 0.22, M.TR.w / B] : q === 'antena' ? [0.4, 2.3, 0.4] : [1, 1, 1]; g.position.set(s.x, s.y + (q === 'antena' ? 1.4 : 0), s.z); g.scale.set(...z); } });
+  rojoMat.opacity = ghostMat.opacity = 0.28 + 0.14 * Math.sin(performance.now() / 180);
   if (obra.party > 0) { obra.party -= dt; if (Math.random() < 0.25) { const h = obra.def.ny * BH; puff((Math.random() - 0.5) * 14, h + 5 + Math.random() * 6, (Math.random() - 0.5) * 14, 26, CONFETI, { speed: 7, up: 1, life: 1.6, g: 5, size: 0.28 }); audio.tone(300 + Math.random() * 500, 0.2, 'triangle', 0.1, 0, 90); } }
   if ((slow -= dt) > 0) return;
   slow = 0.5;
@@ -397,6 +434,8 @@ export function hint(cur) {
   const on = (m) => cur.includes(m), go = (m, then) => (on(m) ? then : { text: `Subite a: ${m.name} (tecla ${m.num})`, at: m.fixed ? { x: m.body.position.x, y: 5, z: m.body.position.z } : at(m) });
   const { excavadora: ex, volcador: vo, topadora: to, cemento: ce, torre } = byId;
   if (obra.done) return { text: '¡Misión cumplida! Jugá libre o elegí otra', at: null };
+  const tapa = on(torre) || (cur.some((m) => m.crane && m.cargo)) || !obra.def.escuela && obra.siteReady && steps().find((s) => s.id === 'llenar').p >= 1 ? estorboHint() : null;
+  if (tapa) return { text: `Sacá ${nombre(tapa)}: está donde va la próxima pieza`, at: at(tapa) };
   if (obra.def.escuela) {
     const a = AL[(cur[0] && cur[0].player ? cur[0].player.i : 0)] || AL[0], ult = a.hechas.size === TOTAL - 1;
     if (a.act < 0) return { text: listo(a) ? '¡Ya aprendiste todas! Practicá con la que quieras hasta que termine el otro' : 'Practicá con esta. Enseguida seguís con otra', at: null };
