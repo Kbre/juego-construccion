@@ -49,7 +49,7 @@ export function surf(pts, N, twist, color) {
   return g;
 }
 // Banda de rodadura lisa con dibujo en V pintado
-const tread = (r, w) => surf([-1, -0.5, 0, 0.5, 1].map((x) => [(x * w) / 2, r]), 42, (x) => (Math.abs(x) / w) * 0.9, (k) => (k % 3 ? RUB : '#59616b'));
+const tread = (r, w) => surf([-1, -0.5, 0, 0.5, 1].map((x) => [(x * w) / 2, r]), 42, (x) => (-Math.abs(x) / w) * 0.9, (k) => (k % 3 ? RUB : '#59616b'));
 function wheel(r, w, rim = '#f4f4f4') {
   const l = [tread(r, w * 0.76)];
   for (const s of [-1, 1]) l.push(cyl(s > 0 ? r : r * 0.9, s > 0 ? r * 0.9 : r, w * 0.12, RUB, [s * w * 0.44, 0, 0], Z, 28)); // hombros redondeados
