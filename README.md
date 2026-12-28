@@ -2,7 +2,9 @@
 
 Juego 3D de construcción para chicos de 7 a 10 años, para 1 o 2 jugadores.
 
-**Para jugar:** doble clic en `Jugar.html` (Chrome, Edge o Firefox). No necesita internet ni instalar nada.
+**Para jugar online:** https://kbre.github.io/juego-construccion/
+
+**Para jugar sin internet:** bajar `Jugar.html` y abrirlo con doble clic (Chrome, Edge o Firefox). No hay que instalar nada.
 
 ## Las misiones
 Se eligen en un menú y se desbloquean al completar la anterior. El progreso queda guardado en el navegador.
