@@ -31,6 +31,13 @@ export function part(list, parent, pos) {
 export const Z = [0, 0, Math.PI / 2], X = [Math.PI / 2, 0, 0], HAZ = '#ffd21f', RUB = '#24272c', STEEL = '#8d969f';
 export const b0 = (w, h, d, c, pos, rot) => box(w, h, d, c, pos, rot, 0); // caja simple, liviana
 
+// Barra entre dos puntos
+const vA = new THREE.Vector3(), vB = new THREE.Vector3(), FW = new THREE.Vector3(0, 0, 1);
+export function bar(a, b, t, c, t2 = t) {
+  vA.set(...a); vB.set(...b); const d = vB.clone().sub(vA), l = d.length(), g = new THREE.BoxGeometry(t, t2, l);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(FW, d.normalize())); return paint(g, c, vA.add(vB).multiplyScalar(0.5).toArray());
+}
+
 // Superficie de revolución sobre el eje X. pts: [x, radio]; el dibujo se pinta por gajos que
 // se tuercen según twist(x), así las líneas salen nítidas sin que nada sobresalga.
 export function surf(pts, N, twist, color) {
@@ -66,9 +73,9 @@ const LINKS = 30;
 export function tracks(root, x, len, h, w) {
   const g = [], R = h / 2 - 0.07, sp = len - h, spr = [];
   for (const s of [-1, 1]) {
-    g.push(b0(w * 0.5, h * 0.34, sp, GREY, [s * x, h / 2, 0]), b0(w * 0.3, h * 0.2, sp * 0.9, '#5f6871', [s * (x + w * 0.2), h / 2 + 0.05, 0]));
+    g.push(b0(w * 0.5, h * 0.34, sp + 0.12, GREY, [s * x, h / 2, 0]), b0(w * 0.3, h * 0.2, sp * 0.9, '#5f6871', [s * (x + w * 0.2), h / 2 + 0.05, 0]));
     for (let i = 0; i < 5; i++) g.push(cyl(h * 0.2, h * 0.2, w * 0.86, STEEL, [s * x, h * 0.27, (i - 2) * sp * 0.2], Z, 10));
-    for (const e of [-1, 1]) g.push(cyl(h * 0.11, h * 0.11, w * 0.8, STEEL, [s * x, h * 0.8, e * sp * 0.2], Z, 8));
+    for (const e of [-1, 1]) g.push(cyl(h * 0.11, h * 0.11, w * 0.8, STEEL, [s * x, h * 0.8, e * sp * 0.2], Z, 8), b0(w * 0.3, h * 0.2, 0.12, GREY, [s * x, h * 0.72, e * sp * 0.2]));
     for (const e of [-1, 1]) { // rueda dentada y rueda guía
       const l = [cyl(R * 0.72, R * 0.72, w * 0.8, STEEL, [0, 0, 0], Z, 14), cyl(R * 0.3, R * 0.3, w + 0.08, HAZ, [0, 0, 0], Z, 8)];
       for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; l.push(b0(w * 0.4, R * 0.24, R * 0.2, DARK, [0, Math.cos(a) * R * 0.78, Math.sin(a) * R * 0.78], [a, 0, 0])); }
@@ -157,7 +164,7 @@ export function tower(ex) { // ex: cabina y contrapesos
   for (let i = 0; i < 34; i++) { const y = 1.4 + i * 0.62; at(y).push(b0(0.5, 0.05, 0.05, METAL, [0, y, -0.5])); }
   part(base, root);
   const turret = new THREE.Group(); turret.position.y = HH; upper.add(turret);
-  P.head.push(cyl(1.1, 1.1, 0.4, DARK, [0, -0.35, 0], undefined, 18), cyl(1, 1, 0.3, STEEL, [0, -0.05, 0], undefined, 18), box(1.7, 0.6, 1.7, c, [0, 0.35, 0]), b0(0.24, 4.6, 0.24, c, [0.4, 2.6, 0], [0, 0, 0.085]), b0(0.24, 4.6, 0.24, c, [-0.4, 2.6, 0], [0, 0, -0.085]), ...[1.2, 2.2, 3.2, 4.2].map((y) => b0(1 - y * 0.15, 0.1, 0.1, c, [0, y, 0])), ball(0.2, '#ff3b30', [0, 5.05, 0], 8),
+  P.head.push(cyl(1.1, 1.1, 0.4, DARK, [0, -0.35, 0], undefined, 18), cyl(1, 1, 0.3, STEEL, [0, -0.05, 0], undefined, 18), box(1.7, 0.6, 1.7, c, [0, 0.35, 0]), b0(1.16, 0.24, 0.5, '#d99608', [0, 0.1, 0.95]), b0(0.16, 0.16, 1.1, c, [0, 1.1, 0.5]), b0(0.9, 0.16, 0.16, c, [0, 1.1, 0]), b0(0.8, 0.2, 0.6, DARK, [0, 0.52, -4.1]), b0(1.36, 0.16, 0.16, '#d99608', [0, 0.42, -7.1]),  b0(0.24, 4.6, 0.24, c, [0.4, 2.6, 0], [0, 0, 0.085]), b0(0.24, 4.6, 0.24, c, [-0.4, 2.6, 0], [0, 0, -0.085]), ...[1.2, 2.2, 3.2, 4.2].map((y) => b0(1 - y * 0.15, 0.1, 0.1, c, [0, y, 0])), ball(0.2, '#ff3b30', [0, 5.05, 0], 8),
     ...ex.weights, b0(0.16, 0.16, 8.6, c, [0.6, 0.35, -4.2]), b0(0.16, 0.16, 8.6, c, [-0.6, 0.35, -4.2]), b0(1.2, 0.06, 5.5, STEEL, [0, 0.42, -3.4]), box(1, 0.8, 1.3, DARK, [0, 0.85, -5.2], undefined, 0.06), cyl(0.35, 0.35, 0.9, METAL, [0, 0.9, -4.1], Z, 12), ...rail(-0.6, 0.6, -6.2, -1.2, 0.45));
   const m = {};
   const cabG = new THREE.Group(); P.head.push(...ex.cab(cabG));
@@ -166,11 +173,12 @@ export function tower(ex) { // ex: cabina y contrapesos
     for (const x of [-0.5, 0.5]) l.push(b0(0.16, 0.16, h, c, [x, 0.1, z]));
     l.push(b0(0.16, 0.16, h, c, [0, 1.1, z]), b0(1.16, 0.26, 0.14, '#d99608', [0, 0.1, a + 0.07]), b0(1.16, 0.26, 0.14, '#d99608', [0, 0.1, b - 0.07]));
   });
+  P.jib1.push(b0(0.2, 0.3, 0.36, '#d99608', [0, 1.2, 9.6])); P.jib2.push(b0(0.2, 0.3, 0.36, '#d99608', [0, 1.2, 20])); // orejas de los tensores
   P.jib2.push(box(1.1, 0.25, 0.3, '#e8453c', [0, 0.1, 31]), ball(0.14, '#ff3b30', [0, 1.3, 30.92], 8), ...[-1, 1].map((s) => b0(0.14, 1.12, 0.14, c, [s * 0.25, 0.6, 30.93], [0, 0, s * 0.464]))); // marco que cierra la punta
   for (let i = 0; i < 20; i++) { const z = 1.9 + i * 1.5, l = z < 15.6 ? P.jib1 : P.jib2; for (const s of [-1, 1]) l.push(b0(0.08, 0.08, 1.75, c, [s * 0.25, 0.6, z], [i % 2 ? 0.6 : -0.6, s * (i % 2 ? 0.28 : -0.28), 0])); l.push(b0(1, 0.09, 0.09, c, [0, 0.1, z])); }
   for (const k in P) m[k] = part(P[k], k.startsWith('mast') ? upper : turret);
   m.head.add(cabG);
-  const cables = part([b0(0.07, 0.07, 20.3, METAL, [0, 2.95, 10], [0.18, 0, 0]), b0(0.07, 0.07, 10.4, METAL, [0, 3.45, 5], [0.31, 0, 0]), b0(0.07, 0.07, 8.6, METAL, [0, 2.7, -3.9], [-0.54, 0, 0])], turret);
+  const cables = part([bar([0, 4.95, 0], [0, 1.3, 20], 0.07, METAL), bar([0, 4.95, 0], [0, 1.3, 9.6], 0.07, METAL), ...[-1, 1].map((s) => bar([0, 4.95, 0], [s * 0.6, 0.45, -7.1], 0.07, METAL))], turret);
   const trolley = part([b0(1.3, 0.2, 1.2, '#e8453c', [0, 0, 0]), ...[-1, 1].flatMap((x) => [-1, 1].map((z) => cyl(0.14, 0.14, 0.14, DARK, [x * 0.6, 0.12, z * 0.45], Z, 8))), cyl(0.2, 0.2, 0.7, DARK, [0, -0.12, 0], Z, 12)], turret, [0, -0.15, 10]);
   return { root, upper, turret, trolley, cables, pieces: m };
 }

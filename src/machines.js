@@ -620,7 +620,7 @@ export function updateMachine(m, player, dt) {
   if (p.tracks) { const y = (m.yawRate || 0) * p.tracks.x; m.tl = (m.tl || 0) + (m.v + y) * dt; m.tr = (m.tr || 0) + (m.v - y) * dt; Q.moveTracks(p, m.tl, m.tr); }
   if (!m.fixed && (m.ground || m.bodyGround) && (Math.abs(m.slip) > 2.5 || Math.abs(m.v) > 9) && Math.random() < 0.4) puff(m.body.position.x, m.body.position.y - 0.7, m.body.position.z, 1, '#e6cfa8', { size: 0.35, spread: 2.6, speed: 1, g: 1 });
   if (m.id === 'excavadora') excavate(m, aim, inp, dt, say);
-  else if (m.id === 'topadora') { p.blade.position.y = m.bladeY; p.heap.visible = m.carried > 0.3; const h = Math.min(1, m.carried / 8); p.heap.scale.set(2.1, 0.25 + h * 0.8, 0.4 + h * 0.7); }
+  else if (m.id === 'topadora') { p.lift(m.bladeY); p.heap.visible = m.carried > 0.3; const h = Math.min(1, m.carried / 8); p.heap.scale.set(2.1, 0.25 + h * 0.8, 0.4 + h * 0.7); }
   else if (m.id === 'volcador') { dumpBed(m, inp, dt); p.bed.rotation.x = -m.bed; p.heap.visible = m.load > 0.05; const h = m.load / TRUCK_CAP; p.heap.scale.set(1.28, 0.2 + h * 1.3, 1.75); }
   else if (m.id === 'cemento') mixCement(m, aim, inp, dt, say);
   else if (m.id === 'aplanadora') { p.drum.rotation.x = m.spin / p.drumR; p.front.rotation.y = m.steer * 0.6; }
