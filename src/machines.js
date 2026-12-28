@@ -20,7 +20,7 @@ export const TRUCK_CAP = 8, TANK = 4, SCOOP = 2;
 const DEF = [
   { id: 'excavadora', name: 'Excavadora', model: Q.excavator, mass: 2600, ride: 0.95, speed: 6, acc: 5.5, turn: 1.3, tank: true, w: [[1.25, 1.7], [1.25, -1.7], [-1.25, 1.7], [-1.25, -1.7]],
     boxes: [[1.6, 0.4, 1.95, 0, 0.6, 0], [1.35, 0.75, 1.6, 0, 1.75, -0.3], [1.6, 0.3, 1.8, 0, 0.5, 0]], top: 3.2, home: [-4, 13.2, Math.PI], cam: [15, 0.55],
-    help: ['Clic: cavar / soltar tierra', 'Rueda: brazo arriba y abajo'] },
+    help: ['Mantené clic: cavar · Clic: soltar', 'Rueda: brazo arriba y abajo'] },
   { id: 'topadora', name: 'Topadora', model: Q.dozer, mass: 3000, ride: 0.95, speed: 7, acc: 8.5, turn: 1.3, tank: true, w: [[1.35, 1.8], [1.35, -1.8], [-1.35, 1.8], [-1.35, -1.8]],
     boxes: [[1.7, 0.7, 2.05, 0, 0.9, 0], [0.85, 0.87, 0.87, 0, 2.63, -0.85], [2.3, 0.5, 0.2, 0, 1.05, 2.9], [0.6, 0.5, 1.1, 0, 1.6, 1.3]], top: 3.5, home: [7, 17, Math.PI], cam: [14, 0.55],
     help: ['Clic: bajar / subir la pala', 'Avanzá para emparejar la tierra'] },
@@ -316,6 +316,12 @@ function drive(m) {
     const sp = b.angularVelocity.dot(up); up.scale(sp, ax); b.angularVelocity.vsub(ax, nn);
     b.angularVelocity.addScaledVector(-2.5 * DT, nn, b.angularVelocity);
   }
+  // Trabado con tierra: si acelera y no avanza, va aplastando el montón de alrededor hasta poder salir (la tierra no desaparece)
+  m.trabado = t && !m.blade && !m.carrier && up.y > 0.35 && Math.abs(v) < 1.2 ? (m.trabado || 0) + DT : Math.max(0, (m.trabado || 0) - DT * 2);
+  if (t && m.trabado > 0.35 && (m.pisa = (m.pisa || 0) + 1) % 5 === 0) {
+    const q = Math.sign(t) * 1.5;
+    terrain.relax(b.position.x + f.x * q, b.position.z + f.z * q, 5, 3, Math.max(0.08, 0.5 - m.trabado * 0.25));
+  }
   if (up.y < 0.35 || !(m.ground >= 2 || m.bodyGround)) return;
   // Todo cambio de velocidad tiene un límite (motor, frenos y agarre), así se siente la masa
   const g = -G.gravity, k = m.ground >= 3 || m.bodyGround ? 1 : 0.4;
@@ -523,6 +529,10 @@ function excavate(m, aim, inp, dt, say) {
   } else m.angV = to(m.angV, m.phase === 'libre' ? yieldTo(m) : 0, 9 * dt);
   m.ang = wrap(m.ang + m.angV * dt);
   const tp = p.bucket.getWorldPosition(m.tool), gy = terrain.height(tp.x, tp.z);
+  if (m.phase === 'bajar' && !(inp && inp.hold)) { // soltó antes de llegar abajo: se cancela
+    if (inp && m.pt < 0.3) say('Mantené apretado el clic para cavar');
+    m.phase = 'libre';
+  }
   if (m.phase === 'bajar') {
     m.pt += dt; m.h -= 9 * dt; m.curl = to(m.curl, -1.6, 7 * dt);
     if (tp.y - 1.1 < gy - 0.25 || m.pt > 1.1) {

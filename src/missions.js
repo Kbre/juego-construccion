@@ -411,14 +411,14 @@ export function hint(cur) {
     if (vo.rub > 0.05 && (!e || vo.load >= TRUCK_CAP - 0.6)) return go(vo, Math.hypot(vo.body.position.x - DUMP.x, vo.body.position.z - DUMP.z) < 9 ? { text: 'Mantené el clic para volcar los escombros', at: at(vo, 5) } : { text: 'Llevá los escombros al cartel marrón', at: { ...DUMP, y: 4 } });
     if (e && ex.bucketLoad < 0.1 && Math.hypot(ex.body.position.x - e.body.position.x, ex.body.position.z - e.body.position.z) > 9.5) return go(ex, { text: 'Acercate a los escombros', at: at(e, 3) });
     if (ex.bucketLoad > 0.1 && Math.hypot(vo.body.position.x - ex.body.position.x, vo.body.position.z - ex.body.position.z) > 11) return go(vo, { text: 'Acercá el camión a la excavadora', at: at(ex) });
-    return go(ex, ex.bucketLoad > 0.1 ? { text: 'Hacé clic sobre el camión para soltarlos', at: at(vo) } : { text: 'Hacé clic en un escombro para levantarlo', at: e ? at(e, 3) : null });
+    return go(ex, ex.bucketLoad > 0.1 ? { text: 'Hacé clic sobre el camión para soltarlos', at: at(vo) } : { text: 'Mantené el clic en un escombro para levantarlo', at: e ? at(e, 3) : null });
   }
   if (S.tierra < 1) {
     const mp = { x: -3.6, y: 5.5, z: 3.4 };
     if (vo.load >= Math.min(TRUCK_CAP - 0.1, obra.def.tierra - obra.dirt)) return go(vo, Math.hypot(vo.body.position.x - DUMP.x, vo.body.position.z - DUMP.z) < 9 ? { text: 'Mantené el clic para volcar la tierra', at: at(vo, 5) } : { text: 'Llevá la tierra al cartel marrón', at: { ...DUMP, y: 4 } });
     if (vo.load > 0 && vo.bed > 0.3) return go(vo, { text: 'Seguí volcando la tierra', at: at(vo, 5) });
     if (Math.hypot(vo.body.position.x - ex.body.position.x, vo.body.position.z - ex.body.position.z) > 11) return go(vo, { text: 'Acercá el camión a la excavadora', at: at(ex) });
-    return go(ex, ex.bucketLoad > 0.1 ? { text: 'Hacé clic sobre el camión para soltar la tierra', at: at(vo) } : { text: 'Hacé clic en la montaña para cavar', at: mp });
+    return go(ex, ex.bucketLoad > 0.1 ? { text: 'Hacé clic sobre el camión para soltar la tierra', at: at(vo) } : { text: 'Mantené el clic en la montaña para cavar', at: mp });
   }
   if (!obra.siteReady) return go(to, to.blade ? { text: 'Empujá la tierra naranja hasta las partes azules', at: { x: 0, y: 5, z: 0 } } : { text: 'Hacé clic para bajar la pala', at: at(to) });
   if (rafaga > 0.55 && torre.cargo && on(torre)) return { text: '¡Ráfaga de viento! Esperá a que se calme para soltar', at: null };

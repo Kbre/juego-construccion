@@ -8,7 +8,7 @@ import { audio } from './audio.js';
 
 // Por debajo de ROCE × umbral no hay daño; de ahí al umbral, hasta LEVE por golpe. Cualquier máquina a su velocidad máxima sin turbo (12) queda justo abajo; con turbo, arriba.
 // tipo: [umbral, aguante por encima del umbral, cómo se llama]
-const T = { auto: [9.4, 15, 'el auto'], autoViejo: [9.4, 15, 'el auto viejo'], barril: [12.5, 25, 'el barril'], bano: [12, 22, 'el baño'], tubo: [9.8, 15, 'el tubo'], pino: [12.5, 25, 'el bolo'], cono: [12.5, 28, 'el cono'], cartel: [12, 20, 'el cartel'], playa: [13, 56, 'la pelota'], arbol: [10, 15, 'el árbol'] };
+const T = { auto: [9.4, 15, 'el auto'], autoViejo: [9.4, 15, 'el auto viejo'], barril: [12.5, 25, 'el barril'], bano: [12, 22, 'el baño'], tubo: [9.8, 15, 'el tubo'], pino: [12.5, 25, 'el bolo'], cono: [12.5, 28, 'el cono'], cartel: [12, 20, 'el cartel'], playa: [13, 56, 'la pelota'], arbol: [8.6, 8, 'el árbol'] };
 const COL = { auto: ['#b46cf0', '#9fdcf5', '#5b6168'], autoViejo: ['#5fa8a0', '#8a4a2a', '#5b6168'], bano: ['#38b6c9', '#ffffff', '#2a6fd6'], arbol: ['#3fa34d', '#4fbb5d', '#8a5a30'], playa: ['#ff5b8a', '#ffffff'], tubo: ['#aab4bd', '#d6dbe0'] };
 const ROCE = 0.45, LEVE = 0.06;
 const MAQ = [7.5, 15], CAIDA_M = [12, 18], CAIDA_C = [10.5, 16]; // [umbral, aguante] de los golpes a máquinas y de las caídas contra el piso
@@ -27,6 +27,7 @@ function golpear(e, v, piso, k = 1, coraza = 1, fijo = 0) {
   const [u, r] = piso ? (e.isMachine ? CAIDA_M : CAIDA_C) : e.isMachine ? MAQ : T[e.tipo];
   // Roces: nada. Choques sin turbo: un poco. Por encima de `u` (turbo, caídas altas): mucho más
   let d = fijo || (v > u ? (piso ? 0 : LEVE) + (v - u) / r : piso ? 0 : (LEVE * (v - u * ROCE)) / (u * (1 - ROCE))); if (d <= 0) return;
+  if (e.tipo === 'arbol') { k = Math.max(k, 2); if (d <= LEVE) d *= 2; } // un árbol ya volteado se astilla fácil
   if (G.time - (e.golT ?? -9) > 0.5) { e.golT = G.time; e.golD = 0; } // los contactos de un mismo choque cuentan una vez: el más fuerte
   const antes = e.vida; d = piso ? Math.min(d, 0.6) : v > u ? Math.min(d * k, k > 2 ? 2 : 0.4 * k) : d; d *= coraza; if (d <= 0) return; e.vida -= Math.max(0, d - e.golD); e.golD = Math.max(e.golD, d);
   if (e.vida <= 0 && !(e.deMision && !APLASTADO[e.tipo])) return e.isMachine ? averiar(e) : romper(e);
@@ -91,10 +92,19 @@ function lugar(e) { // el sitio libre más cercano a donde quedó
   for (let k = 0; k < 40; k++) { const a = k * 2.4, d = k * 0.3, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (libre(x, z)) return [x, z]; }
   return [p.x, p.z];
 }
+// Altura a la que nada queda enterrado, con el cuerpo en x, z y girado q
+function altura(e, x, z, q, y0) { let y = -99; for (const c of e.contacts) { const r = q.vmult(c.p); y = Math.max(y, terrain.top(x + r.x, z + r.z, y0) + c.r - r.y); } return y; }
+// Apoyado según la pendiente: si quedara horizontal en una lomada, el piso lo despediría hacia arriba
+function apoyo(e, x, z, yaw, y0) {
+  const q = new C.Quaternion().setFromEuler(0, yaw, 0); if (e.tipo === 'arbol' || !e.contacts.length) return q;
+  const a = Math.max(0.3, ...e.contacts.map((c) => Math.abs(c.p.x))), l = Math.max(0.3, ...e.contacts.map((c) => Math.abs(c.p.z))), h = (u, w) => { const r = q.vmult(new C.Vec3(u, 0, w)); return terrain.top(x + r.x, z + r.z, y0); };
+  const n = q.vmult(new C.Vec3((h(-a, l) + h(-a, -l) - h(a, l) - h(a, -l)) / (4 * a), 1, (h(a, -l) + h(-a, -l) - h(a, l) - h(-a, l)) / (4 * l))); n.normalize();
+  return new C.Quaternion().setFromVectors(C.Vec3.UNIT_Y, n).mult(q);
+}
 function reparar(R) {
   if (R.yendo) return; R.yendo = true; suelto(R.e);
-  const e = R.e, b = e.body, m = e.isMachine, [x, z] = m ? [b.position.x, b.position.z] : lugar(e), y = terrain.top(x, z, b.position.y) + (m ? e.ride : e.y ?? e.pos[1]) + 0.03;
-  const f = b.quaternion.vmult(C.Vec3.UNIT_Z), yaw = Math.abs(f.x) + Math.abs(f.z) > 0.2 ? Math.atan2(f.x, f.z) : 0, q1 = new C.Quaternion().setFromEuler(0, yaw, 0), p1 = new C.Vec3(x, y, z);
+  const e = R.e, b = e.body, m = e.isMachine, [x, z] = m ? [b.position.x, b.position.z] : lugar(e);
+  const f = b.quaternion.vmult(C.Vec3.UNIT_Z), yaw = Math.abs(f.x) + Math.abs(f.z) > 0.2 ? Math.atan2(f.x, f.z) : 0, q1 = apoyo(e, x, z, yaw, b.position.y), y = e.tipo === 'arbol' || !e.contacts.length ? terrain.top(x, z, b.position.y) + (e.y ?? e.pos[1]) + 0.03 : altura(e, x, z, q1, b.position.y) + 0.02, p1 = new C.Vec3(x, y, z);
   R.p1 = p1; R.q1 = q1; audio.jump();
   if (!R.sacado) { setStatic(e); e.tween = { t: 0, dur: 0.7, p0: b.position.clone(), p1, q0: b.quaternion.clone(), q1 }; }
   qx.set(q1.x, q1.y, q1.z, q1.w);
@@ -109,7 +119,7 @@ function terminar(R, quieto) { // deja todo como nuevo, de una vez
   R.piezas.forEach((o) => { suelto(o); if (!o.gone) removeEntity(o); });
   e.tween = null; e.vida = 1; e.golT = -9;
   if (R.sacado) { e.gone = false; ents.push(e); scene.add(e.mesh); world.addBody(b); }
-  if (R.p1) { b.position.copy(R.p1); b.quaternion.copy(R.q1); }
+  if (R.p1) { b.position.copy(R.p1); b.quaternion.copy(R.q1); if (e.tipo !== 'arbol' && e.contacts.length) b.position.y = Math.max(b.position.y, altura(e, b.position.x, b.position.z, b.quaternion, b.position.y) + 0.02); }
   if (e.geo0) { e.mesh.geometry = e.geo0; e.roto = false; e.abollado = 0; }
   if (e.isMachine) {
     m0(e);

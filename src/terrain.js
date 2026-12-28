@@ -130,13 +130,13 @@ export class Terrain {
     this.relax(x, z, r + 2);
   }
   splat(x, z, r) { this.each(x, z, r, (k, vx, vz) => { if (Math.hypot(vx - x, vz - z) < r) this.cem[k] = Math.min(1, this.cem[k] + 0.25); }); }
-  relax(x, z, r, it = 3) {
+  relax(x, z, r, it = 3, step = MAX_STEP) {
     const [i0, j0, i1, j1] = this.range(x, z, r), h = this.h;
     const pair = (a, b) => {
       if (this.lock[a] || this.lock[b]) return;
       const d = h[a] - h[b];
-      if (d > MAX_STEP) { const m = (d - MAX_STEP) * 0.45; h[a] -= m; h[b] += m; }
-      else if (d < -MAX_STEP) { const m = (-d - MAX_STEP) * 0.45; h[a] += m; h[b] -= m; }
+      if (d > step) { const m = (d - step) * 0.45; h[a] -= m; h[b] += m; }
+      else if (d < -step) { const m = (-d - step) * 0.45; h[a] += m; h[b] -= m; }
     };
     while (it--) for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) { const k = j * W + i; pair(k, k + 1); pair(k, k + W); }
     this.dirty(i0, j0, i1, j1);

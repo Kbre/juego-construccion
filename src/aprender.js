@@ -23,7 +23,7 @@ export function lecciones(cx) { // cx: { obra, toast, bloqueLleno, abrirPiso, it
       h: () => ({ text: 'Manejá hasta el aro rosa', at: k < 3 ? { ...AROS[k], y: 4 } : null }) },
     { m: ex, t: 'Excavadora: cargá el camión', ini() { cx.tierra(); casa(vo); casa(ex); vo.load = 0; }, p: () => Math.min(1, (vo.load + 0.05) / 4), n: () => `${Math.min(4, Math.floor(vo.load + 0.05))}/4`,
       tick() { if (lejos(vo, { x: ex.body.position.x, z: ex.body.position.z }) > 22 && !vo.player) casa(vo); },
-      h: () => (ex.bucketLoad > 0.1 && lejos(ex, vo.body.position) > 11 ? { text: 'Acercate al camión', at: at(vo) } : ex.bucketLoad > 0.1 ? { text: 'Hacé clic sobre el camión para soltar la tierra', at: at(vo) } : { text: 'Hacé clic en la montaña para cavar', at: { x: -3.6, y: 5.5, z: 3.4 } }) },
+      h: () => (ex.bucketLoad > 0.1 && lejos(ex, vo.body.position) > 11 ? { text: 'Acercate al camión', at: at(vo) } : ex.bucketLoad > 0.1 ? { text: 'Hacé clic sobre el camión para soltar la tierra', at: at(vo) } : { text: 'Mantené el clic en la montaña para cavar', at: { x: -3.6, y: 5.5, z: 3.4 } }) },
     { m: vo, t: 'Volcador: descargá la tierra', ini() { apartar(); obra.dirt = 0; vo.load = Math.max(4, vo.load); },
       tick() { if (vo.load < 0.05 && vo.bed < 0.05 && obra.dirt < 3.5) { vo.load = 4; cx.toast('Cayó afuera. ¡Te lo cargué de nuevo!'); } }, p: () => Math.min(1, obra.dirt / 3.5), n: () => '',
       h: () => (lejos(vo, DUMP) < 6 ? { text: 'Mantené el clic para volcar la tierra', at: at(vo, 5) } : { text: 'Llevá la tierra al cartel marrón', at: { ...DUMP, y: 4 } }) },

@@ -84,6 +84,13 @@ function golpe(e, o, v) {
   const a = Math.max(0, (A.x * dx + A.z * dz) / l) * embiste(o), b = Math.max(0, -(B.x * dx + B.z * dz) / l) * embiste(e), cae = p.y > q.y + 0.8 ? Math.max(0, B.y - A.y) : 0, M = o.body.mass * (o.smash || 1);
   return ((Math.max(v, a + b, cae > 5 ? cae * 1.6 : 0) * M) / (M + e.mass)) * (e.isMachine && !o.isMachine && !o.smash ? 0.7 : 1); // un objeto lastima menos que otra máquina
 }
+// cannon calcula la inercia con la caja en ejes del mundo: un cuerpo de costado quedaba con los ejes cambiados y vibraba hasta saltar.
+// Se calcula siempre como si estuviera derecho
+const masa0 = C.Body.prototype.updateMassProperties, qm = new C.Quaternion();
+C.Body.prototype.updateMassProperties = function () {
+  qm.copy(this.quaternion); this.quaternion.set(0, 0, 0, 1); this.aabbNeedsUpdate = true;
+  masa0.call(this); this.quaternion.copy(qm); this.aabbNeedsUpdate = true; this.updateInertiaWorld(true);
+};
 export function addEntity(o) {
   const e = { impactT: 0, ground: 0, pesado: o.mass >= 300, ...o };
   const b = (e.body = new C.Body({ mass: e.mass, linearDamping: e.linDamp ?? 0.02, angularDamping: e.angDamp ?? 0.2, sleepSpeedLimit: 0.25, sleepTimeLimit: 0.6 }));

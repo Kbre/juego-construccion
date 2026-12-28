@@ -33,8 +33,9 @@ bot.crash=(a,b,turbo)=>{const {J,run,take}=bot,A=J.byId[a],B=J.byId[b],L=(m,x,z,
 document.querySelector('#mH').click();take(A.num);L(A,-38,-2,0);L(B,-38,24,Math.PI/2);run(.3);J.down.add('KeyW');if(turbo)J.down.add('Space');let t=0,vi=0;while(t<8&&Math.abs(B.body.velocity.z)<.6){vi=A.body.velocity.z;run(.034);t+=.034}
 J.down.clear();const y0=[A.body.position.y,B.body.position.y];let my=0;run(3,()=>{my=Math.max(my,B.body.position.y-B.ride)});const up=m=>+m.body.quaternion.vmult({x:0,y:1,z:0}).y.toFixed(2);
 return[a+'>'+b,'v '+vi.toFixed(1),'corrio '+(B.body.position.z-24).toFixed(1),'salto '+my.toFixed(2),up(A),up(B)]};
+bot.cava=()=>{const {J,run,click}=bot;J.down.add('KeyP');click();run(1.2);J.down.delete('KeyP')};
 bot.dirt=()=>{const {J,p,run,aim,click,goTo,take}=bot,L=[],ex=J.byId.excavadora,vo=J.byId.volcador;take(1);
-for(let k=0;k<4;k++){aim(-3.8+(k%3)*.8-.5,5+(k%2)*-1.2);run(1.8);click();run(1.2);const b=ex.bucketLoad;aim(vo.body.position.x+1,vo.body.position.z);run(2.2);click();run(.9);L.push([+b.toFixed(1),+vo.load.toFixed(1)])}
+for(let k=0;k<4;k++){aim(-3.8+(k%3)*.8-.5,5+(k%2)*-1.2);run(1.8);bot.cava();const b=ex.bucketLoad;aim(vo.body.position.x+1,vo.body.position.z);run(2.2);click();run(.9);L.push([+b.toFixed(1),+vo.load.toFixed(1)])}
 take(3);goTo(-31,10);J.down.add('KeyP');run(4);J.down.delete('KeyP');run(1.5);L.push(['tierra',+J.obra.dirt.toFixed(1)]);return L};
 bot.demoler=()=>{const {J,run,aim,click,take}=bot,T=J.byId.torre,b=J.ents.find(e=>e.smash);take(5);aim(b.body.position.x,b.body.position.z);run(8);click();let k=0;while(!T.cargo&&k++<100)run(.25);aim(-17,-3);run(9);T.lift=0;T.hy=Math.min(T.hy,4);run(3);
 const N=()=>J.obra.slots.filter(s=>s.ent).length,n0=N();aim(6,2);let v=0,near=99;run(10,()=>{const p=b.body.position;v=Math.max(v,b.body.velocity.length());near=Math.min(near,Math.hypot(p.x,p.z))});const p=b.body.position;return{agarro:!!T.cargo,antes:n0,despues:N(),velMax:v,cerca:near,fin:[p.x,p.y,p.z],torre:!T.fallen}};
@@ -52,7 +53,7 @@ o.position.copy(g);o.quaternion.copy(q);o.velocity.setZero();o.angularVelocity.s
 // Misión 0 entera, con las teclas.
 bot.aprender=()=>{const {J,p,run,aim,click,goTo}=bot,L=[],o=J.obra,vo=J.byId.volcador,ex=J.byId.excavadora,log=k=>{const antes=o.lec,m0=p.m.id;let t=0;while(o.pausa>0&&t<5){run(.1);t+=.1}L.push([k,'lec '+antes+'>'+o.lec,m0+'>'+p.m.id,'pausa '+t.toFixed(1),o.done]);foto(k)},foto=k=>{run(1.2);J.render();const q=J.players[0],v=q.meta&&q.ring.position.clone().set(q.meta.x,q.meta.y-2,q.meta.z).project(q.cam);bot.fotos.push([k+' > '+p.m.id,J.renderer.domElement.toDataURL('image/jpeg',.7),v&&[v.x.toFixed(2),v.y.toFixed(2)],q.guia.classList.contains('on')])};bot.fotos=[];foto('inicio');
 run(.3);for(const q of [[-23,10],[-36,1],[-27,-10]])L.push(goTo(...q,25,false,2.6));run(.5);log('aros');if(o.lec!=1)return L;
-for(let k=0;k<6&&o.lec==1;k++){aim(-3.8+(k%3)*.8-.5,5-(k%2)*1.2);run(1.8);click();run(1.2);const b=ex.bucketLoad;aim(vo.body.position.x+1,vo.body.position.z);run(2.2);click();run(.9);L.push([+b.toFixed(1),+vo.load.toFixed(1)])}log('excavadora');if(o.lec!=2)return L;
+for(let k=0;k<6&&o.lec==1;k++){aim(-3.8+(k%3)*.8-.5,5-(k%2)*1.2);run(1.8);bot.cava();const b=ex.bucketLoad;aim(vo.body.position.x+1,vo.body.position.z);run(2.2);click();run(.9);L.push([+b.toFixed(1),+vo.load.toFixed(1)])}log('excavadora');if(o.lec!=2)return L;
 goTo(-31,10);J.down.add('KeyP');run(4);J.down.delete('KeyP');run(2);log('descarga '+o.dirt.toFixed(1));if(o.lec!=3)return L;
 click();run(.3);for(const q of [[-3.5,13],[-3.5,-9],[-1,-10],[-1,12],[-5,12],[-5,-9]])if(o.lec==3)goTo(...q,20);log('topadora');if(o.lec!=4)return L;
 for(const q of [[9,8],[4,-2],[-2,-9],[2,9],[-3,-8]])if(o.lec==4)goTo(...q,15);log('aplanadora');if(o.lec!=5)return L;
@@ -66,7 +67,7 @@ bot.viejo=()=>{const {J,run,aim,take}=bot,T=J.byId.torre,b=J.ents.find(e=>e.smas
 aim(-8,2);run(4);J.down.add('KeyF');while(T.hy>4.2)run(.1);J.down.delete('KeyF');for(let i=0;i<8&&N();i++){const e=J.ents.find(e=>e.kind=='viejo').body.position,r=Math.hypot(e.x,e.z+17),a=Math.atan2(e.x,e.z+17),g=i%2?1:-1;for(const k of [g*.7,-g*.7]){aim(Math.sin(a+k)*r,-17+Math.cos(a+k)*r);run(6)}L.push(N())}aim(-14,-10);run(5);bot.click();run(2);return[L,J.ents.filter(e=>e.kind=='escombro').length,J.steps().map(s=>s.p)]};
 bot.escombros=()=>{const {J,p,run,aim,click,goTo,take}=bot,o=J.obra,ex=J.byId.excavadora,vo=J.byId.volcador,L=[],E=()=>J.ents.filter(e=>e.kind=='escombro'&&!e.carrier);
 for(let v=0;v<5&&!o.demolido;v++){for(let i=0;i<9&&E().length&&vo.load<7.5;i++){take(1);const c=ex.body.position,e=E().sort((a,b)=>a.body.position.distanceTo(c)-b.body.position.distanceTo(c))[0].body.position,d=Math.hypot(e.x-c.x,e.z-c.z);if(d>8.5){goTo(e.x,e.z,12,false,7.5)}
-aim(e.x,e.z);run(1.8);click();run(1.2);const n=ex.bucketLoad;if(n<.1){L.push('erró '+d.toFixed(1));continue}
+aim(e.x,e.z);run(1.8);bot.cava();const n=ex.bucketLoad;if(n<.1){L.push('erró '+d.toFixed(1));continue}
 if(Math.hypot(vo.body.position.x-c.x,vo.body.position.z-c.z)>9.5){const h=ex.mdl;take(3);goTo(c.x-6,c.z+4,15,false,3);take(1)}
 aim(vo.body.position.x,vo.body.position.z);run(2.5);click();run(1);L.push([n,+vo.load.toFixed(1),+(vo.rub||0).toFixed(1)])}
 take(3);L.push(goTo(-14,10,20,false,4),goTo(-31,10,20));J.down.add('KeyP');run(5);J.down.delete('KeyP');run(2);L.push(['esc',+o.esc.toFixed(1),'quedan',E().length,'tierra',+o.dirt.toFixed(1)])}return[L,o.demolido]};
