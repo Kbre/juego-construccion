@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { scene, terrain, ents, stepWorld, syncMeshes, updateParticles, castAim, G, DT, C } from './world.js';
 import { machines, byId, updateMachine, preStep, stepTools, heading, jump, sendHome, hooks, TRUCK_CAP, TANK, SCOOP } from './machines.js';
 import { arreglar, avisoRoto, estado, color, updateDanio, iniciarDanio, rotos } from './danio.js';
-import { obra, startObra, jugarObra, leccion, progreso, ULTIMA, loadCity, buildScenery, updateMissions, steps, hint, setToast, OBRAS } from './missions.js';
+import { obra, startObra, jugarObra, leccion, ocupada, alumnos, progreso, ULTIMA, loadCity, buildScenery, updateMissions, steps, hint, setToast, OBRAS } from './missions.js';
 import { audio } from './audio.js';
 import { updateHyd } from './models.js';
 import { sortear, moverNubes } from './horizonte.js';
@@ -43,10 +43,9 @@ class Player {
   }
   say(t) { this.toastEl.textContent = t; this.toastEl.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => this.toastEl.classList.remove('on'), 2300); }
   // En la misión 0 cada uno tiene su máquina asignada y no puede cambiar
-  suya() { const l = leccion(); return !l ? null : st.n === 1 || obra.lec % 2 === this.i ? l.m : l.sig; }
   take(m, forzar) {
     if (!m || m === this.m) return;
-    if (!forzar && leccion()) return this.say(this.suya() === this.m && leccion().m === this.m ? 'Primero completá el objetivo con esta máquina' : 'Esperá: te toca cuando termine la lección');
+    if (!forzar && leccion(this.i)) { if (leccion(this.i).m) return this.say('Primero completá el objetivo con esta máquina'); if (ocupada(m, this.i)) return this.say('Esa la necesita el otro jugador'); }
     if (m.player && m.player !== this) return this.say('¡Esa la está usando el otro jugador!');
     if (this.m) this.m.player = null;
     this.m = m; m.player = this; m.body.wakeUp && !m.fixed && m.body.wakeUp();
@@ -65,23 +64,25 @@ const active = () => players.slice(0, st.n);
 const congelarTodo = () => players.forEach(congelar);
 const recuperada = (p) => { const mal = !!p.m && !!(p.m.rota || p.m.fallen); if (p.mal === p.m && !mal && p.m) congelar(p); p.mal = mal ? p.m : null; };
 addEventListener('focus', congelarTodo); document.documentElement.addEventListener('pointerenter', congelarTodo);
-setToast((t) => active().forEach((p) => p.say(t)));
+setToast((t, i) => active().forEach((p) => (i === undefined || p.i === i) && p.say(t)));
 function haciaObjetivo(p) { const h = hint([p.m]), f = p.focus; if (!h.at) return null; const c = p.m.fixed ? { x: 9, z: -4 } : p.m.body.position, dx = h.at.x - c.x, dz = h.at.z - c.z; return Math.hypot(dx, dz) < 2 ? null : Math.atan2(dx, dz) + (p.m.id === 'grua' ? 0.4 : 0); } // un poco de costado, para que la grúa no tape
-function asignar() {
+// Misión 0: sube a cada jugador a la máquina de su lección. i: el que cambia (sin i, los dos)
+function asignar(i) {
   if (!leccion()) return drawBar();
-  const quien = active().map((p) => [p, p.suya()]);
-  for (const [p, m] of quien) if (m && p.m && p.m !== m) { p.m.player = null; p.m = null; }
-  for (const [p, m] of quien) if (m) p.take(m, true);
-  for (const p of active()) if (!p.m) p.take(machines.find((m) => !m.player), true);
-  for (const p of active()) if (leccion() && p.m === leccion().m) { p.buscar = 1.6; p.yaw = haciaObjetivo(p) ?? p.yaw; }
-  congelarTodo(); drawBar();
+  const P = active(), cambia = P.filter((p) => i === undefined || p.i === i), L = P.map((p) => leccion(p.i) || {}), mueve = new Set(cambia);
+  P.forEach((p, k) => { if (p.m && (L[k].m ? p.m !== L[k].m : ocupada(p.m, p.i))) { p.m.player = null; p.m = null; mueve.add(p); } });
+  P.forEach((p, k) => { if (L[k].m) p.take(L[k].m, true); });
+  for (const p of P) if (!p.m) p.take(machines.find((m) => !m.player && !ocupada(m, p.i)), true);
+  for (const p of cambia) { const y = leccion(p.i)?.m ? haciaObjetivo(p) : null; if (y !== null) { p.buscar = 1.6; p.yaw = y; } }
+  mueve.forEach(congelar); drawBar();
 }
-hooks.leccion = () => { clearInput(); asignar(); }; // suelta las teclas para que la máquina nueva no salga andando
+// Suelta las teclas del que cambia, para que la máquina nueva no salga andando; el otro sigue como venía
+hooks.leccion = (i) => { if (i === undefined || st.n === 1) clearInput(); else soltar(i); asignar(i); };
 function setPlayers(n) {
   st.n = n;
   if (n === 2 && !players[1].m) players[1].take([byId.volcador, byId.topadora, byId.torre].find((m) => !m.player), true);
   if (n === 1 && players[1].m) { players[1].m.player = null; players[1].m = null; }
-  asignar();
+  alumnos(n); asignar();
   document.body.classList.toggle('split', n === 2); resize(); congelarTodo(); drawBar();
 }
 function layout() {
@@ -108,6 +109,8 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => { if (e.key === 'Shift' && !e.shiftKey) { down.delete('ShiftLeft'); down.delete('ShiftRight'); } down.delete(e.code); lanzado.delete(e.code); });
 const clearInput = () => { down.clear(); lanzado.clear(); hit.clear(); mouse.l = mouse.r = mouse.click = false; };
+const TECLAS2 = /^(Arrow|Page|Key[IJKLPUOMNB]$|Period|Comma|Enter|ShiftRight)/;
+function soltar(i) { for (const s of [down, lanzado, hit]) for (const c of [...s]) if (TECLAS2.test(c) === (i === 1)) s.delete(c); if (!i) mouse.l = mouse.r = mouse.click = false; }
 addEventListener('blur', clearInput);
 document.addEventListener('visibilitychange', () => { if (document.hidden && st.started && !st.paused) pause(true); });
 addEventListener('contextmenu', (e) => e.preventDefault());
@@ -235,23 +238,29 @@ function makeThumbs() {
 const bar = $('#bar');
 function drawBar() {
   if (!bar.children.length) return;
-  machines.forEach((m, i) => { const b = bar.children[i]; b.className = m.player ? (m.player.i ? 'c' : 'a') : leccion() ? 'x' : ''; });
+  machines.forEach((m, i) => { const b = bar.children[i]; b.className = m.player ? (m.player.i ? 'c' : 'a') : leccion() && active().every((p) => leccion(p.i)?.m) ? 'x' : ''; });
 }
 const HTMLK = (k) => `<kbd>${k}</kbd>`;
 let uiT = 0;
+function lista(el, S, titulo) {
+  const cur = S.some((s) => 'ahora' in s) ? S.findIndex((s) => s.ahora && s.p < 1) : S.findIndex((s) => s.p < 1), ol = el.querySelector('ol');
+  el.querySelector('h2').textContent = titulo;
+  if (ol.children.length !== S.length) ol.innerHTML = S.map(() => '<li><div class="r"><span></span><span></span></div><div class="b"><i></i></div></li>').join('');
+  S.forEach((s, i) => { const li = ol.children[i], sp = li.querySelectorAll('span'); li.className = s.p >= 1 ? 'ok' : i === cur ? 'now' : ''; sp[0].textContent = (s.p >= 1 ? '✓ ' : '') + s.t; sp[1].textContent = s.p >= 1 ? '' : s.n; li.querySelector('i').style.width = s.p * 100 + '%'; });
+}
+// Las ayudas hablan de clics: el segundo jugador usa P
+const conP = (t) => t.replace(/Hacé clic/g, 'Tocá P').replace(/hacé clic/g, 'tocá P').replace('Mantené el clic', 'Mantené P').replace('mantené clic', 'mantené P').replace(/tecla \d/, 'cambiá con M');
 function updateUI(dt) {
   if ((uiT -= dt) > 0) return;
   uiT = 0.15;
-  const S = steps(), cur = S.findIndex((s) => s.p < 1), ol = $('#mis ol');
-  $('#mis h2').textContent = `Misión ${obra.n}: ${obra.def.name}`;
-  if (ol.children.length !== S.length) ol.innerHTML = S.map(() => '<li><div class="r"><span></span><span></span></div><div class="b"><i></i></div></li>').join('');
-  S.forEach((s, i) => { const li = ol.children[i], sp = li.querySelectorAll('span'); li.className = s.p >= 1 ? 'ok' : i === cur ? 'now' : ''; sp[0].textContent = (s.p >= 1 ? '✓ ' : '') + s.t; sp[1].textContent = s.p >= 1 ? '' : s.n; li.querySelector('i').style.width = s.p * 100 + '%'; });
+  const dos = st.n === 2 && !!obra.def.escuela; document.body.classList.toggle('dos', dos);
+  lista($('#mis'), steps(0), dos ? 'Jugador 1: aprendizaje' : `Misión ${obra.n}: ${obra.def.name}`); if (dos) lista($('#mis2'), steps(1), 'Jugador 2: aprendizaje');
   $('#next').style.display = obra.done ? 'block' : 'none';
   const h = hint(active().map((p) => p.m));
   arrow.visible = !!h.at; if (h.at) arrow.base = h.at;
-  for (const p of active()) p.meta = hint([p.m]).at;
+  for (const p of active()) { p.meta = hint([p.m]).at; p.flecha = dos ? p.meta : h.at; }
   for (const p of active()) {
-    const m = p.m; p.hintEl.textContent = p.i ? hint([m]).text.replace(/tecla \d/, 'cambiá con M') : st.n === 2 ? hint([m]).text : h.text;
+    const m = p.m; p.hintEl.textContent = p.i ? conP(hint([m]).text) : st.n === 2 ? hint([m]).text : h.text;
     if (m.fallen) p.hintEl.textContent = `¡Se cayó la grúa! Tocá ${p.i ? 'B' : 'T'} para armarla de nuevo`;
     else if (!m.fixed && !m.carrier && m.body.quaternion.vmult(C.Vec3.UNIT_Y).y < (m.volc && !m.cargo ? 0.8 : 0.4)) p.hintEl.textContent = `¡Se volcó! Tocá ${p.i ? 'B' : 'T'} para enderezar`;
     const av = avisoRoto(m), tk = p.i ? 'B' : 'T';
@@ -262,7 +271,7 @@ function updateUI(dt) {
     if (p.infoKey !== key) {
       p.infoKey = key;
       const hp = m.help.map((t) => (p2 ? t.replace('Mantené clic', 'Mantené P').replace('Clic', 'P').replace('Rueda', 'Re Pág y Av Pág') : t));
-      p.info.innerHTML = `<h3>${m.name}</h3>${g ? '<div class="gt"></div><div class="g"><i></i></div>' : ''}<div class="gt">Estado</div><div class="g es"><i></i></div>${hp.join('<br>')}<br>${m.fixed ? '' : p2 ? HTMLK('Flechas') + ' manejar' : HTMLK('WASD') + ' manejar'}`;
+      p.info.innerHTML = `<h3>${m.name}</h3>${g ? '<div class="gt"></div><div class="g"><i></i></div>' : ''}<div class="gt">Estado</div><div class="g es"><i></i></div>${hp.join('<br>')}<br>${p2 && (m.crane || m.limbs || m.id === 'cemento') ? HTMLK('I J K L') + ' apuntar<br>' : ''}${m.fixed ? '' : p2 ? HTMLK('Flechas') + ' manejar' : HTMLK('WASD') + ' manejar'}`;
     }
     { const v = clamp(estado(m), 0, 1), q = p.info.querySelector('.es i'); q.style.width = v * 100 + '%'; q.style.background = color(v); }
     if (g) { p.info.querySelector('.gt').textContent = g[0]; p.info.querySelector('.g i').style.width = clamp(g[1], 0, 1) * 100 + '%'; }
@@ -315,7 +324,7 @@ $('#mZ').onclick = () => {
 const next = () => { if (obra.n >= ULTIMA) return verMapa(); jugarObra(obra.n + 1); pause(false); };
 $('#next').onclick = (e) => { e.currentTarget.blur(); next(); }; $('#wN').onclick = next; $('#wF').onclick = () => { $('#win').classList.remove('on'); st.paused = false; clearInput(); congelarTodo(); };
 obra.onDone = () => { if (!obra.done) return; const fin = obra.n >= ULTIMA, s = OBRAS[obra.n + 1];
-  $('#winT').textContent = (obra.n ? `${obra.def.name}: ${obra.def.puente ? 'el puente aguantó' : 'edificio terminado'}. Va a quedar en tu ciudad. ` : 'Ya sabés usar todas las máquinas. ') + (fin ? '¡Completaste todas las misiones! Podés repetir la que quieras.' : `Se desbloqueó la misión ${obra.n + 1}: ${s.name}.`);
+  $('#winT').textContent = (obra.n ? `${obra.def.name}: ${obra.def.puente ? 'el puente aguantó' : 'edificio terminado'}. Va a quedar en tu ciudad. ` : st.n === 2 ? 'Ya saben usar todas las máquinas. ' : 'Ya sabés usar todas las máquinas. ') + (fin ? '¡Completaste todas las misiones! Podés repetir la que quieras.' : `Se desbloqueó la misión ${obra.n + 1}: ${s.name}.`);
   $('#wN').textContent = fin ? 'Ver las misiones' : 'Siguiente misión'; $('#wE').style.display = fin ? 'none' : ''; st.paused = true; clearInput(); $('#win').classList.add('on'); };
 
 /* ---------- Bucle ---------- */
@@ -359,6 +368,7 @@ function render() {
   renderer.setScissorTest(st.n === 2);
   active().forEach((p, i) => {
     players.forEach((o) => { o.ring.material.visible = o === p; });
+    arrow.visible = !!p.flecha; if (p.flecha) { arrow.position.x = p.flecha.x; arrow.position.z = p.flecha.z; arrow.position.y = p.flecha.y + 0.6 + Math.sin(time * 5) * 0.35; } // cada uno ve la suya
     renderer.shadowMap.autoUpdate = i === 0;
     renderer.setViewport(p.vx, 0, p.w, vh); renderer.setScissor(p.vx, 0, p.w, vh); renderer.render(scene, p.cam);
   });

@@ -4,6 +4,7 @@ import * as M from './models.js';
 import { C, terrain, ents, scene, G, addEntity, plant, removeEntity, boxShape, boxCorners, setStatic, setDynamic, uproot, puff, CONFETI } from './world.js';
 import { machines, byId, hooks, release, sendHome, DUMP, MIX, TRUCK_CAP, TABLERO } from './machines.js';
 import { lecciones, quitarAro } from './aprender.js';
+import { proxima, usa, TOTAL } from './turnos.js';
 import { SITE } from './terrain.js';
 import { audio } from './audio.js';
 
@@ -28,7 +29,7 @@ const guardar = () => { try { localStorage.setItem('progreso', JSON.stringify(pr
 const YARD = [[15, -20], [21, -20], [27, -20], [15, -5], [21, -5], [27, -5]];
 const Y0 = 0.08, NOROT = new C.Quaternion();
 export const obra = { n: 0, def: null, slots: [], roofSlot: null, extra: [], items: [], lec: 0, dirt: 0, level: 0, siteReady: false, done: false, onDone: null };
-let toastAll = () => {};
+let toastAll = () => {}; // toastAll(texto, i): sin i, a los dos
 export const setToast = (f) => { toastAll = f; };
 
 const slab = new THREE.Mesh(new THREE.BoxGeometry(SITE * 2, 0.2, SITE * 2), new THREE.MeshLambertMaterial({ color: '#cdd3d8' }));
@@ -204,7 +205,27 @@ function breakOff(e, v) {
 /* ---------- Obra ---------- */
 const LOOSE = ['techo', 'antena', 'puente', 'viejo', 'escombro', 'bloque'];
 const sacar = (e) => { machines.forEach((m) => { if (m.cargo === e) release(m, true); if (m.auto && m.auto.ent === e) m.auto = null; }); if (!e.gone) { e.slot = null; removeEntity(e); } };
-let L0 = null;
+/* Aprendizaje: un alumno por jugador. act = lección en curso (-1: ninguna), hechas = las cumplidas */
+let AL = [], cuantos = 1;
+const listo = (a) => a.hechas.size === TOTAL;
+const alumno = (i) => {
+  const a = { i, act: -1, hechas: new Set(), pausa: 0, espera: false };
+  a.L = lecciones({ obra, toast: (t) => toastAll(t, i), item, abrirPiso, bloqueLleno, casa, sinPiso, tierra: (soloPiso) => tierra(a, soloPiso),
+    limpiar: (tipo) => obra.items.filter((e) => e.tipo === tipo).forEach((e) => { sacar(e); obra.items.splice(obra.items.indexOf(e), 1); }),
+    sinBloques: () => ents.filter((e) => e.kind === 'bloque' && e.filled && !e.slot && inReach(e)).forEach(sacar) });
+  return a;
+};
+// Vuelve a su lugar, salvo que ahí esté parado el otro jugador
+function casa(m) { const o = machines.find((q) => q !== m && q.player && !q.fixed && Math.hypot(q.body.position.x - m.home[0], q.body.position.z - m.home[1]) < 5.5); if (o) hooks.sana && hooks.sana(m); else sendHome(m); }
+function sinPiso() { const s = obra.slots[0]; if (s && s.ent) { const e = s.ent; s.ent = null; sacar(e); } }
+// Terreno para cavar y empujar: se rehace si ya hay piso o si el otro jugador ya lo emparejó
+function tierra(a, soloPiso) {
+  const otro = AL.find((o) => o !== a), usada = otro && !soloPiso && [1, 3].some((k) => otro.hechas.has(k) || a.hechas.has(k));
+  if (!obra.siteReady && !usada) return;
+  const cerca = ents.filter((e) => e.mass && !e.slot && terrain.inSite(e.body.position.x, e.body.position.z, 2)).map((e) => [e, terrain.height(e.body.position.x, e.body.position.z)]);
+  sinPiso(); obra.siteReady = false; slab.visible = false; terrain.roughSite(obra.n, false);
+  for (const [e, h] of cerca) { e.body.position.y += Math.max(0, terrain.height(e.body.position.x, e.body.position.z) - h) + 0.2; e.body.wakeUp(); }
+}
 export function startObra(n) {
   hooks.repararTodo && hooks.repararTodo();
   // Limpia lo que quedó de la misión anterior
@@ -225,7 +246,7 @@ export function startObra(n) {
     for (const lv of [0, 1]) for (const z of [-1.75, 1.75]) { const e = addEntity({ kind: 'viejo', mass: 900, mesh: M.viejo(), pos: [3.8, 0.02 + BH / 2 + lv * BH, z], attachY: BH / 2, shapes: [boxShape(B / 2 - 0.02, BH / 2, B / 2 - 0.02)], contacts: [] }); setStatic(e); e.slot = { x: 3.8, y: e.pos[1], z, lv, id: 'v' + z }; }
     obra.escTot = 8;
   }
-  if (d.escuela) { L0 = lecciones({ obra, toast: (t) => toastAll(t), item, abrirPiso, bloqueLleno }); L0[0].ini(); }
+  AL = []; if (d.escuela) alumnos(cuantos);
   progreso.ult = n; guardar();
   hooks.paisaje && hooks.paisaje();
   hooks.leccion && hooks.leccion();
@@ -236,23 +257,44 @@ function bloqueLleno() {
   if (ents.some((e) => e.kind === 'bloque' && e.filled && !e.slot && inReach(e))) return;
   const b = makeBlock(21, terrain.height(21, -5) + BH / 2 + 0.6, -5); finishBlock(b, obra.def.cols[0], true); b.body.wakeUp();
 }
-// Qué lección toca y con qué máquina se practica después (para el otro jugador)
-export const leccion = () => (obra.def.escuela && !obra.done && L0 ? { i: obra.lec, m: L0[obra.lec].m, sig: L0[obra.lec + 1] && L0[obra.lec + 1].m } : null);
-function aprender(dt) {
-  if (obra.done || !L0) return;
-  const l = L0[obra.lec], sig = L0[obra.lec + 1];
-  if (obra.pausa > 0) { // unos segundos para ver lo que se logró antes de cambiar de máquina
-    if ((obra.pausa -= dt) > 0) return;
-  } else {
-    l.tick && l.tick(dt);
-    if (l.p() < 1) return;
-    if (sig) { obra.pausa = 3; audio.good(); const p = l.m.fixed ? l.m.hook : l.m.body.position; puff(p.x, p.y + 2, p.z, 30, CONFETI, { speed: 5, up: 2 }); return toastAll('¡Muy bien! Objetivo cumplido'); }
+// Qué lección le toca al jugador i. m = null: está esperando o ya terminó, y puede practicar con cualquiera que esté libre
+export const leccion = (i = 0) => { const a = !obra.done && AL[i]; return a ? { k: a.act, m: a.act < 0 ? null : a.L[a.act].m, listo: listo(a) } : null; };
+// La máquina hace falta para la lección del otro
+export const ocupada = (m, i) => AL.some((a) => a.i !== i && a.act >= 0 && !obra.done && usa(a.act, m.id));
+export function alumnos(n) { // cuántos juegan: el que se suma empieza de cero, el que se va deja su lugar
+  cuantos = n; if (!obra.def || !obra.def.escuela || obra.done) return;
+  while (AL.length > n) { const a = AL.pop(); if (a.act >= 0 && a.L[a.act].fin) a.L[a.act].fin(); else if (a.act === 0) quitarAro(); }
+  const nuevos = []; while (AL.length < n) { const a = alumno(AL.length); AL.push(a); nuevos.push(a); }
+  for (const a of nuevos) empezar(a, true);
+}
+function empezar(a, callado) {
+  const otro = AL.find((o) => o !== a), k = proxima(a.hechas, otro, a.hechas.size ? undefined : a.i ? 3 : 0);
+  if (k < 0) { // nada libre: practica hasta que el otro termine la suya
+    if (!a.espera) { a.espera = true; hooks.leccion && hooks.leccion(a.i); if (!callado) toastAll(listo(a) ? '¡Ya aprendiste todas! Practicá con la que quieras' : 'Practicá un ratito: la que te falta la usa el otro', a.i); }
+    return;
   }
-  l.fin && l.fin();
-  if (obra.lec === L0.length - 1) { toastAll('¡Ya sabés usar todas las máquinas!'); return finish(); }
-  obra.lec++; audio.good(); machines.forEach((m) => m.fixed || sendHome(m)); L0[obra.lec].ini();
-  hooks.leccion && hooks.leccion();
-  toastAll(`Ahora: ${L0[obra.lec].m.name}`);
+  a.act = k; a.espera = false; a.pausa = 0;
+  for (const m of machines) if (!m.fixed && (!otro || (!m.player && !ocupada(m, a.i)))) otro ? casa(m) : sendHome(m);
+  a.L[k].ini(); hooks.leccion && hooks.leccion(a.i);
+  if (!callado) { audio.good(); toastAll(`Ahora: ${a.L[k].m.name}`, a.i); }
+}
+function aprender(dt) {
+  if (obra.done) return;
+  if (AL.every(listo)) return finish(); // por ejemplo, se fue el que faltaba
+  for (const a of AL) {
+    if (a.act < 0) { if (!listo(a)) empezar(a); continue; }
+    const l = a.L[a.act];
+    if (a.pausa > 0) { if ((a.pausa -= dt) > 0) continue; } // unos segundos para ver lo que se logró antes de cambiar de máquina
+    else {
+      l.tick && l.tick(dt);
+      if (l.p() < 1) continue;
+      if (a.hechas.size < TOTAL - 1 || AL.some((o) => o !== a && !listo(o))) { a.pausa = 3; audio.good(); const p = l.m.fixed ? l.m.hook : l.m.body.position; puff(p.x, p.y + 2, p.z, 30, CONFETI, { speed: 5, up: 2 }); toastAll('¡Muy bien! Objetivo cumplido', a.i); continue; }
+    }
+    l.fin && l.fin(); a.hechas.add(a.act); a.act = -1; a.pausa = 0;
+    if (AL.every(listo)) { toastAll(AL.length > 1 ? '¡Ya saben usar todas las máquinas!' : '¡Ya sabés usar todas las máquinas!'); return finish(); }
+    empezar(a);
+  }
+  obra.lec = AL[0].hechas.size; obra.pausa = AL[0].pausa;
 }
 
 const city = [];
@@ -329,10 +371,10 @@ export function updateMissions(dt, carrying) {
 // Lo que todavía estorba dentro de la obra
 const quedan = () => obra.items.filter((e) => !e.gone && (e.carrier || terrain.inSite(e.body.position.x, e.body.position.z, 1.5)));
 const pct = (v) => Math.max(0, Math.min(1, v));
-export function steps() {
+export function steps(i = 0) {
   const need = obra.slots.length, pl = placed(), full = pl + ents.filter((e) => e.kind === 'bloque' && e.filled && !e.slot && !e.lost && Math.abs(e.body.position.z + 43) > 9).length;
   const d = obra.def, T = d.tierra, r = obra.siteReady, k = obra.items.length, st = [];
-  if (d.escuela) return L0.map((l, i) => ({ id: 'l' + i, t: l.t, p: obra.done || i < obra.lec || (i === obra.lec && obra.pausa > 0) ? 1 : i === obra.lec ? Math.min(0.99, l.p()) : 0, n: i === obra.lec ? l.n() : '' }));
+  if (d.escuela) { const a = AL[i] || AL[0]; return a.L.map((l, k) => { const es = k === a.act && !obra.done; return { id: 'l' + k, t: l.t, ahora: es, p: obra.done || a.hechas.has(k) || (es && a.pausa > 0) ? 1 : es ? Math.min(0.99, l.p()) : 0, n: es ? l.n() : '' }; }); }
   if (d.despejar) st.push({ id: 'despejar', t: 'Despejar el terreno', p: obra.despejado ? 1 : pct((k - quedan().length) / k) * 0.99, n: `${k - quedan().length}/${k}` });
   if (d.demoler) {
     const v = ents.filter((e) => e.kind === 'viejo').length, e = Math.min(obra.escTot, Math.floor(obra.esc + 0.1));
@@ -355,7 +397,12 @@ export function hint(cur) {
   const on = (m) => cur.includes(m), go = (m, then) => (on(m) ? then : { text: `Subite a: ${m.name} (tecla ${m.num})`, at: m.fixed ? { x: m.body.position.x, y: 5, z: m.body.position.z } : at(m) });
   const { excavadora: ex, volcador: vo, topadora: to, cemento: ce, torre } = byId;
   if (obra.done) return { text: '¡Misión cumplida! Jugá libre o elegí otra', at: null };
-  if (obra.def.escuela) { const l = L0[obra.lec], q = L0[obra.lec + 1]; if (obra.pausa > 0 && q) return { text: `¡Objetivo cumplido! Ahora viene: ${q.m.name}`, at: null }; return on(l.m) ? l.h() : { text: 'Practicá con esta. Ahora le toca al otro jugador', at: null }; }
+  if (obra.def.escuela) {
+    const a = AL[(cur[0] && cur[0].player ? cur[0].player.i : 0)] || AL[0], ult = a.hechas.size === TOTAL - 1;
+    if (a.act < 0) return { text: listo(a) ? '¡Ya aprendiste todas! Practicá con la que quieras hasta que termine el otro' : 'Practicá con esta. Enseguida seguís con otra', at: null };
+    if (a.pausa > 0) { const q = AL.length === 1 && a.L[proxima(new Set([...a.hechas, a.act]))]; return { text: q ? `¡Objetivo cumplido! Ahora viene: ${q.m.name}` : ult ? '¡Objetivo cumplido! Era la última' : '¡Objetivo cumplido! Ahora viene otra máquina', at: null }; }
+    return a.L[a.act].h();
+  }
   const S = Object.fromEntries(steps().map((s) => [s.id, s.p])), { grua } = byId, crane = cur.find((m) => m.crane), g = crane || grua;
   if (!obra.despejado) { const q = quedan(), e = q.find((o) => !o.carrier) || q[0]; return go(g, g.cargo && obra.items.includes(g.cargo) ? { text: 'Llevalo afuera de la obra y hacé clic para soltar', at: { ...DUMP, y: 4 } } : { text: e && e.tipo === 'arbol' ? 'Hacé clic en el árbol para arrancarlo' : 'Hacé clic en el auto viejo para agarrarlo', at: e ? at(e) : null }); }
   if (S.demoler < 1) { const b = ents.find((e) => e.smash), t = crane || torre; return go(t, t.cargo && t.cargo.smash ? { text: 'Balanceá la bola contra el edificio viejo', at: { x: 3.8, y: 8, z: 0 } } : { text: 'Hacé clic en la bola negra para agarrarla', at: b ? at(b, 3) : null }); }

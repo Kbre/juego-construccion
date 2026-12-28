@@ -11,7 +11,7 @@ Se eligen en un menú y se desbloquean al completar la anterior. El progreso que
 
 | | Misión | Qué tiene de propio |
 |---|---|---|
-| 0 | Aprendizaje | Una lección por máquina. No se puede cambiar de máquina hasta cumplir cada objetivo. De a dos, se turnan. |
+| 0 | Aprendizaje | Una lección por máquina. No se puede cambiar de máquina hasta cumplir cada objetivo. De a dos aprenden a la vez: cada uno tiene su lista, en cualquier orden, y termina cuando los dos usaron todas. |
 | 1 | Casita | La obra básica completa. |
 | 2 | Escuela | Primero hay que sacar tres árboles y un auto viejo con una grúa. |
 | 3 | Castillo | Hay que demoler un edificio con la bola y llevar los escombros en el camión. |

@@ -9,13 +9,13 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 button{font:inherit;color:inherit;cursor:pointer;border:0}
 button:focus-visible{outline:4px solid #2f9be8;outline-offset:2px}
 .card{background:var(--w);border-radius:14px;box-shadow:0 4px 0 rgba(34,38,43,.28)}
-#mis{position:fixed;left:14px;top:14px;width:268px;padding:12px 14px}
-#mis h2{font-size:19px;font-weight:900;margin-bottom:8px}
-#mis ol{list-style:none;padding:0;display:grid;gap:7px}
-#mis li{font-size:14px;font-weight:700;opacity:.6}#mis li.now{opacity:1}#mis li.ok{opacity:1;color:#1d8a47}
-#mis .r{display:flex;justify-content:space-between;gap:8px}
-#mis .b{height:8px;border-radius:9px;background:#e3e7ea;margin-top:3px;overflow:hidden}#mis .b i{display:block;height:100%;background:var(--y);width:0}
-#mis li.ok .b i{background:#35b56a}#mis li:not(.now) .b{display:none}
+:is(#mis,#mis2){position:fixed;left:14px;top:14px;width:268px;padding:12px 14px}
+:is(#mis,#mis2) h2{font-size:19px;font-weight:900;margin-bottom:8px}
+:is(#mis,#mis2) ol{list-style:none;padding:0;display:grid;gap:7px}
+:is(#mis,#mis2) li{font-size:14px;font-weight:700;opacity:.6}:is(#mis,#mis2) li.now{opacity:1}:is(#mis,#mis2) li.ok{opacity:1;color:#1d8a47}
+:is(#mis,#mis2) .r{display:flex;justify-content:space-between;gap:8px}
+:is(#mis,#mis2) .b{height:8px;border-radius:9px;background:#e3e7ea;margin-top:3px;overflow:hidden}:is(#mis,#mis2) .b i{display:block;height:100%;background:var(--y);width:0}
+:is(#mis,#mis2) li.ok .b i{background:#35b56a}:is(#mis,#mis2) li:not(.now) .b{display:none}
 #next{display:none;width:100%;margin-top:10px;padding:10px;border-radius:10px;background:#35b56a;color:#fff;font-weight:900;font-size:16px}
 #menuB{position:fixed;right:14px;top:14px;padding:10px 16px;font-weight:900;font-size:15px;z-index:3}
 #bar{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);display:flex;gap:6px;padding:7px}
@@ -35,7 +35,7 @@ button:focus-visible{outline:4px solid #2f9be8;outline-offset:2px}
 .p2 .info{border-color:var(--p2)}.info h3{font-size:18px;font-weight:900}
 .g{height:14px;border-radius:9px;background:#e3e7ea;overflow:hidden;margin:6px 0}.g i{display:block;height:100%;background:#8f5f38}
 kbd{font:inherit;font-weight:900;background:#e3e7ea;border-radius:5px;padding:0 6px}
-.split #mis{width:244px;padding:10px 12px}.split .hint{top:auto;bottom:96px;font-size:15px;max-width:60%}.split .info{bottom:auto;top:66px;width:216px;font-size:13px}.split .p1 .info{top:14px}
+.split :is(#mis,#mis2){width:244px;padding:10px 12px}.split .hint{top:auto;bottom:96px;font-size:15px;max-width:60%}.split .info{bottom:auto;top:14px;width:216px;font-size:13px}
 .split #bar button{width:64px;height:58px}
 #div{display:none;position:fixed;left:50%;top:0;bottom:0;width:6px;margin-left:-3px;background:var(--k)}.split #div{display:block}
 .ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:5;background:rgba(34,38,43,.45);padding:16px;overflow:auto}.ov.on{display:flex}
@@ -57,10 +57,14 @@ kbd{font:inherit;font-weight:900;background:#e3e7ea;border-radius:5px;padding:0 
 .mi.ok u{color:#187a3e}.ca{position:relative;width:18px;height:14px;background:#69737c;border-radius:3px;margin-top:8px}
 .ca::before{content:"";position:absolute;left:3px;top:-9px;width:6px;height:8px;border:3px solid #69737c;border-bottom:0;border-radius:7px 7px 0 0}
 #bar .x{opacity:.35}
-#mis.lar li{font-size:13px}#mis.lar ol{gap:4px}
+.dos .toast{top:48%}
+#mis2{display:none}.dos #mis2{display:block;left:calc(50% + 14px)}.dos :is(#mis,#mis2) li{font-size:13px}.dos :is(#mis,#mis2) ol{gap:4px}
+.split #menuB{right:240px}
+@media(max-width:1200px){.dos #mis2{top:66px}}
+:is(#mis,#mis2).lar li{font-size:13px}:is(#mis,#mis2).lar ol{gap:4px}
 .keys{display:grid;grid-template-columns:1fr 1fr;gap:8px 32px;margin-top:18px;font-size:15px;line-height:1.75}
 .keys h3{font-weight:900;font-size:17px}
-@media(max-width:700px){.mapa{grid-template-columns:1fr}.keys{grid-template-columns:1fr}#mis{width:210px}#bar button{width:46px;height:46px}}
+@media(max-width:700px){.mapa{grid-template-columns:1fr}.keys{grid-template-columns:1fr}:is(#mis,#mis2){width:210px}#bar button{width:46px;height:46px}}
 @media(max-width:1000px){body:not(.split) .hint{left:calc(50% + 100px);max-width:40%;font-size:16px}body:not(.split) .toast{left:calc(50% + 100px);font-size:20px}}
 @media(max-height:640px){.info{font-size:12px;bottom:88px}#bar button{height:54px;width:64px}}
 </style></head><body>
@@ -68,6 +72,7 @@ kbd{font:inherit;font-weight:900;background:#e3e7ea;border-radius:5px;padding:0 
 <div class="hud p1"><div class="hint"></div><div class="toast" role="status"></div><div class="guia"><i>➜</i><span><kbd>V</kbd> mirar</span></div><div class="info card"></div></div>
 <div class="hud p2"><div class="hint"></div><div class="toast" role="status"></div><div class="guia"><i>➜</i><span><kbd>,</kbd> mirar</span></div><div class="info card"></div></div>
 <div id="mis" class="card"><h2></h2><ol></ol><button id="next">Siguiente misión</button></div>
+<div id="mis2" class="card"><h2></h2><ol></ol></div>
 <button id="menuB" class="card">Menú</button><div id="bar" class="card"></div></div>
 <div id="start" class="ov on"><div class="pan card"><h1>¡Manos a la obra!</h1>
 <p>Nivelá el terreno, llená los bloques de cemento y construí edificios con la grúa. O hacé locuras: levantá la excavadora y soltala desde bien alto.</p>
