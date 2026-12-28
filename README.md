@@ -35,6 +35,7 @@ Lo que se termina queda en la ciudad.
 | Cambiar de máquina | 1 a 7 o Tab | M |
 | Turbo, salto, bocina, enderezar | Espacio, X, H, T | Enter, punto, N, B |
 | Cámara | Clic derecho, Q E, C (zoom) | sigue sola |
+| Mirar el objetivo | V | coma |
 
 La grúa torre aguanta los golpes comunes. Con un choque a turbo, o dos golpes fuertes seguidos, se cae y se desarma. Se vuelve a armar con T estando en ella, o con "Ordenar las máquinas" en el menú.
 
@@ -44,6 +45,6 @@ G: gravedad lunar. Esc: menú (sumar jugador, sonido, gráficos).
 `npm install` y `npm run build` regeneran `Jugar.html` (y su copia `index.html`, la de la versión web) desde `src/`. `npm run dev` lo sirve en http://localhost:5178.
 `prueba.js` es un robot que juega solo, para probar cambios desde la consola del navegador.
 
-**Choques:** cada cosa responde según su peso. Los conos y pinos salen volando, un auto frena bastante y un árbol te para en seco. Los árboles se arrancan con un golpe a turbo, con varios golpes fuertes o con una grúa.
+**Choques:** el brazo de la excavadora tiene fuerza limitada: puede correr a otra máquina de a poco, no lanzarla. Los camiones cargados pesan más y tardan más en arrancar. cada cosa responde según su peso. Los conos y pinos salen volando, un auto frena bastante y un árbol te para en seco. Los árboles se arrancan con un golpe a turbo, con varios golpes fuertes o con una grúa.
 
 Los modelos de las máquinas están en `src/maquinas.js`.

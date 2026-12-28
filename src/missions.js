@@ -68,7 +68,7 @@ function makeTramo(x, y, z) {
   return addEntity({ kind: 'puente', mass: 1200, aguante: 12, mesh: M.tramo(), pos: [x, y, z], attachY: 0.3, shapes: [piso, boxShape(M.TR.l / 2, 0.45, 0.08, [0, 0.7, 3.08]), boxShape(M.TR.l / 2, 0.45, 0.08, [0, 0.7, -3.08])], contacts: boxCorners(M.TR.l / 2, 0.25, M.TR.w / 2) });
 }
 function makeEscombro(x, y, z, v) {
-  const e = addEntity({ kind: 'escombro', tipo: 'tubo', mass: 350, mesh: M.escombro(), pos: [x, y, z], attachY: 0.45, angDamp: 0.4, shapes: [boxShape(0.5, 0.42, 0.5)], contacts: boxCorners(0.5, 0.42, 0.5) });
+  const e = addEntity({ kind: 'escombro', tipo: 'tubo', pesado: false, sinBrazo: true, mass: 350, mesh: M.escombro(), pos: [x, y, z], attachY: 0.45, angDamp: 0.4, shapes: [boxShape(0.5, 0.42, 0.5)], contacts: boxCorners(0.5, 0.42, 0.5) });
   e.body.wakeUp(); if (v) { e.body.velocity.set(...v); e.body.angularVelocity.set(Math.random() * 4 - 2, Math.random() * 4 - 2, Math.random() * 4 - 2); }
   return e;
 }
@@ -214,7 +214,7 @@ export function startObra(n) {
   Object.assign(vo, { load: 0, rub: 0 }); Object.assign(ex, { bucketLoad: 0, rub: 0 }); Object.assign(to, { carried: 0, blade: false }); ce.tank = 1.5;
   const d = (obra.def = OBRAS[n]);
   Object.assign(obra, { n, slots: makeSlots(d), extra: makeExtra(d), items: [], roofSlot: { x: 0, z: 0, y: Y0 + d.ny * BH + 0.6, ent: null }, dirt: 0, level: 0, siteReady: false, done: false, party: 0, cruce: null,
-    despejado: !d.despejar, demolido: !d.demoler, esc: 0, escTot: 0, perdido: 0, empuje: 0, lec: 0 });
+    despejado: !d.despejar, demolido: !d.demoler, esc: 0, escTot: 0, perdido: 0, empuje: 0, lec: 0, pausa: 0 });
   slab.visible = false;
   terrain.roughSite(n, d.demoler);
   machines.forEach(sendHome);
@@ -231,20 +231,26 @@ export function startObra(n) {
 function item(k, x, z, yaw = 0) { const e = hooks.prop(k, x, z, yaw); obra.items.push(e); return e; }
 function abrirPiso() { obra.siteReady = true; terrain.finishSite(); slab.visible = true; for (const e of ents) if (e.mass) e.body.wakeUp(); }
 function bloqueLleno() {
-  if (ents.some((e) => e.kind === 'bloque' && e.filled && inReach(e))) return;
+  if (ents.some((e) => e.kind === 'bloque' && e.filled && !e.slot && inReach(e))) return;
   const b = makeBlock(21, terrain.height(21, -5) + BH / 2 + 0.6, -5); finishBlock(b, obra.def.cols[0], true); b.body.wakeUp();
 }
 // Qué lección toca y con qué máquina se practica después (para el otro jugador)
 export const leccion = () => (obra.def.escuela && !obra.done && L0 ? { i: obra.lec, m: L0[obra.lec].m, sig: L0[obra.lec + 1] && L0[obra.lec + 1].m } : null);
 function aprender(dt) {
   if (obra.done || !L0) return;
-  const l = L0[obra.lec]; l.tick && l.tick(dt);
-  if (l.p() < 1) return;
+  const l = L0[obra.lec], sig = L0[obra.lec + 1];
+  if (obra.pausa > 0) { // unos segundos para ver lo que se logró antes de cambiar de máquina
+    if ((obra.pausa -= dt) > 0) return;
+  } else {
+    l.tick && l.tick(dt);
+    if (l.p() < 1) return;
+    if (sig) { obra.pausa = 3; audio.good(); const p = l.m.fixed ? l.m.hook : l.m.body.position; puff(p.x, p.y + 2, p.z, 30, CONFETI, { speed: 5, up: 2 }); return toastAll('¡Muy bien! Objetivo cumplido'); }
+  }
   l.fin && l.fin();
   if (obra.lec === L0.length - 1) { toastAll('¡Ya sabés usar todas las máquinas!'); return finish(); }
   obra.lec++; audio.good(); machines.forEach((m) => m.fixed || sendHome(m)); L0[obra.lec].ini();
   hooks.leccion && hooks.leccion();
-  toastAll(`¡Muy bien! Ahora: ${L0[obra.lec].m.name}`);
+  toastAll(`Ahora: ${L0[obra.lec].m.name}`);
 }
 
 const city = [];
@@ -324,7 +330,7 @@ const pct = (v) => Math.max(0, Math.min(1, v));
 export function steps() {
   const need = obra.slots.length, pl = placed(), full = pl + ents.filter((e) => e.kind === 'bloque' && e.filled && !e.slot && !e.lost && Math.abs(e.body.position.z + 43) > 9).length;
   const d = obra.def, T = d.tierra, r = obra.siteReady, k = obra.items.length, st = [];
-  if (d.escuela) return L0.map((l, i) => ({ id: 'l' + i, t: l.t, p: obra.done || i < obra.lec ? 1 : i === obra.lec ? Math.min(0.99, l.p()) : 0, n: i === obra.lec ? l.n() : '' }));
+  if (d.escuela) return L0.map((l, i) => ({ id: 'l' + i, t: l.t, p: obra.done || i < obra.lec || (i === obra.lec && obra.pausa > 0) ? 1 : i === obra.lec ? Math.min(0.99, l.p()) : 0, n: i === obra.lec ? l.n() : '' }));
   if (d.despejar) st.push({ id: 'despejar', t: 'Despejar el terreno', p: obra.despejado ? 1 : pct((k - quedan().length) / k) * 0.99, n: `${k - quedan().length}/${k}` });
   if (d.demoler) {
     const v = ents.filter((e) => e.kind === 'viejo').length, e = Math.min(obra.escTot, Math.floor(obra.esc + 0.1));
@@ -347,7 +353,7 @@ export function hint(cur) {
   const on = (m) => cur.includes(m), go = (m, then) => (on(m) ? then : { text: `Subite a: ${m.name} (tecla ${m.num})`, at: m.fixed ? { x: m.body.position.x, y: 5, z: m.body.position.z } : at(m) });
   const { excavadora: ex, volcador: vo, topadora: to, cemento: ce, torre } = byId;
   if (obra.done) return { text: '¡Misión cumplida! Jugá libre o elegí otra', at: null };
-  if (obra.def.escuela) { const l = L0[obra.lec]; return on(l.m) ? l.h() : { text: 'Practicá con esta. Ahora le toca al otro jugador', at: null }; }
+  if (obra.def.escuela) { const l = L0[obra.lec], q = L0[obra.lec + 1]; if (obra.pausa > 0 && q) return { text: `¡Objetivo cumplido! Ahora viene: ${q.m.name}`, at: null }; return on(l.m) ? l.h() : { text: 'Practicá con esta. Ahora le toca al otro jugador', at: null }; }
   const S = Object.fromEntries(steps().map((s) => [s.id, s.p])), { grua } = byId, crane = cur.find((m) => m.crane), g = crane || grua;
   if (!obra.despejado) { const q = quedan(), e = q.find((o) => !o.carrier) || q[0]; return go(g, g.cargo && obra.items.includes(g.cargo) ? { text: 'Llevalo afuera de la obra y hacé clic para soltar', at: { ...DUMP, y: 4 } } : { text: e && e.tipo === 'arbol' ? 'Hacé clic en el árbol para arrancarlo' : 'Hacé clic en el auto viejo para agarrarlo', at: e ? at(e) : null }); }
   if (S.demoler < 1) { const b = ents.find((e) => e.smash), t = crane || torre; return go(t, t.cargo && t.cargo.smash ? { text: 'Balanceá la bola contra el edificio viejo', at: { x: 3.8, y: 8, z: 0 } } : { text: 'Hacé clic en la bola negra para agarrarla', at: b ? at(b, 3) : null }); }
@@ -397,7 +403,7 @@ export function buildScenery() {
   add('bola', -13, -12, { ...sph(1.25), mass: 2500, smash: 4, top: 1.5, angDamp: 0.4 });
   add('playa', -22, -14, { ...sph(2), mass: 20, angDamp: 0.3, linDamp: 0.25 });
   add('auto', -46, 6, { ...cube(0.95, 0.75, 1.8), mass: 1100, yaw: 0.6 }); add('auto', 37, 26, { ...cube(0.95, 0.75, 1.8), mass: 1100, yaw: 2 });
-  [[-16, 26], [-13.5, 27], [36, -4]].forEach(([x, z]) => add('bano', x, z, { ...cube(0.8, 1.38, 0.8), mass: 190, yaw: Math.PI }));
+  [[-9, 31], [-6.5, 32], [36, -4]].forEach(([x, z]) => add('bano', x, z, { ...cube(0.8, 1.38, 0.8), mass: 190, yaw: Math.PI }));
   for (let r = 0; r < 4; r++) for (let i = 0; i <= r; i++) add('pino', -20 + r * 1.5, -24 + (i - r / 2) * 1.6, { ...cube(0.42, 1.35, 0.42), mass: 25 });
   for (let i = 0; i < 6; i++) add('barril', 39 + (i % 3) * 1.4, 33 + (i > 2 ? 1.4 : 0), { ...cube(0.48, 0.7, 0.48), mass: 45 });
   for (let i = 0; i < 3; i++) add('tubo', 4 + i * 2, 27, { ...cube(0.52, 0.55, 2), mass: 900 });

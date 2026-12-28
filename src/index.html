@@ -28,6 +28,9 @@ button:focus-visible{outline:4px solid #2f9be8;outline-offset:2px}
 .hint{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:var(--k);color:#fff;font-weight:800;font-size:18px;padding:10px 18px;border-radius:12px;text-align:center;max-width:min(440px,46%)}
 .toast{position:absolute;top:27%;left:50%;transform:translateX(-50%) scale(.9);background:var(--y);font-weight:900;font-size:24px;padding:12px 22px;border-radius:14px;opacity:0;transition:.18s;text-align:center;box-shadow:0 4px 0 rgba(34,38,43,.28)}
 .toast.on{opacity:1;transform:translateX(-50%) scale(1)}
+.guia{position:absolute;transform:translate(-50%,-50%);display:none;flex-direction:column;align-items:center;gap:4px;font-weight:900;font-size:14px}.guia.on{display:flex}
+.guia i{font-style:normal;font-size:34px;line-height:1;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:#ff3d7f;color:#fff;box-shadow:0 4px 0 rgba(34,38,43,.28)}
+.guia span{background:var(--w);border-radius:8px;padding:3px 8px;white-space:nowrap}
 .info{position:absolute;right:14px;bottom:100px;width:250px;padding:12px 14px;font-size:14px;line-height:1.5;border-top:6px solid var(--p1)}
 .p2 .info{border-color:var(--p2)}.info h3{font-size:18px;font-weight:900}
 .g{height:14px;border-radius:9px;background:#e3e7ea;overflow:hidden;margin:6px 0}.g i{display:block;height:100%;background:#8f5f38}
@@ -62,15 +65,15 @@ kbd{font:inherit;font-weight:900;background:#e3e7ea;border-radius:5px;padding:0 
 @media(max-height:640px){.info{font-size:12px;bottom:88px}#bar button{height:54px;width:64px}}
 </style></head><body>
 <div id="ui"><div id="div"></div>
-<div class="hud p1"><div class="hint"></div><div class="toast" role="status"></div><div class="info card"></div></div>
-<div class="hud p2"><div class="hint"></div><div class="toast" role="status"></div><div class="info card"></div></div>
+<div class="hud p1"><div class="hint"></div><div class="toast" role="status"></div><div class="guia"><i>➜</i><span><kbd>V</kbd> mirar</span></div><div class="info card"></div></div>
+<div class="hud p2"><div class="hint"></div><div class="toast" role="status"></div><div class="guia"><i>➜</i><span><kbd>,</kbd> mirar</span></div><div class="info card"></div></div>
 <div id="mis" class="card"><h2></h2><ol></ol><button id="next">Siguiente misión</button></div>
 <button id="menuB" class="card">Menú</button><div id="bar" class="card"></div></div>
 <div id="start" class="ov on"><div class="pan card"><h1>¡Manos a la obra!</h1>
 <p>Nivelá el terreno, llená los bloques de cemento y construí edificios con la grúa. O hacé locuras: levantá la excavadora y soltala desde bien alto.</p>
 <div class="row"><button class="big" data-p="1">1 jugador</button><button class="big" data-p="2">2 jugadores</button></div>
-<div class="keys"><div><h3>Jugador 1</h3><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> manejar<br><b>Mouse</b> apuntar, <b>clic</b> usar la máquina<br><b>Rueda</b> o <kbd>R</kbd> <kbd>F</kbd> subir y bajar<br><b>Clic derecho</b> o <kbd>Q</kbd> <kbd>E</kbd> girar la cámara<br><kbd>1</kbd> a <kbd>7</kbd> cambiar de máquina<br><kbd>Espacio</kbd> turbo, <kbd>X</kbd> saltar, <kbd>H</kbd> bocina, <kbd>T</kbd> enderezar</div>
-<div><h3>Jugador 2</h3><b>Flechas</b> manejar<br><kbd>I</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> apuntar, <kbd>P</kbd> usar la máquina<br><kbd>U</kbd> <kbd>O</kbd> subir y bajar<br><kbd>M</kbd> cambiar de máquina<br><kbd>Enter</kbd> turbo, <kbd>.</kbd> saltar, <kbd>N</kbd> bocina, <kbd>B</kbd> enderezar</div></div></div></div>
+<div class="keys"><div><h3>Jugador 1</h3><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> manejar<br><b>Mouse</b> apuntar, <b>clic</b> usar la máquina<br><b>Rueda</b> o <kbd>R</kbd> <kbd>F</kbd> subir y bajar<br><b>Clic derecho</b> o <kbd>Q</kbd> <kbd>E</kbd> girar la cámara, <kbd>V</kbd> mirar el objetivo<br><kbd>1</kbd> a <kbd>7</kbd> cambiar de máquina<br><kbd>Espacio</kbd> turbo, <kbd>X</kbd> saltar, <kbd>H</kbd> bocina, <kbd>T</kbd> enderezar</div>
+<div><h3>Jugador 2</h3><b>Flechas</b> manejar<br><kbd>I</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> apuntar, <kbd>P</kbd> usar la máquina<br><kbd>U</kbd> <kbd>O</kbd> subir y bajar<br><kbd>M</kbd> cambiar de máquina, <kbd>,</kbd> mirar el objetivo<br><kbd>Enter</kbd> turbo, <kbd>.</kbd> saltar, <kbd>N</kbd> bocina, <kbd>B</kbd> enderezar</div></div></div></div>
 <div id="menu" class="ov"><div class="pan card"><h1>Pausa</h1><div class="row"><button class="big" id="cont">Seguir jugando</button><button class="big" id="mE">Elegir misión</button></div>
 <div class="row"><button class="big s" id="mP"></button><button class="big s" id="mS"></button><button class="big s" id="mL"></button><button class="big s" id="mQ"></button><button class="big s" id="mH">Ordenar las máquinas</button><button class="big s" id="mR">Empezar esta misión de nuevo</button><button class="big s" id="mZ">Borrar el progreso</button></div></div></div>
 <div id="mapa" class="ov"><div class="pan card"><h1>Elegí una misión</h1><div id="lista" class="mapa"></div><div class="row"><button class="big s" id="mV">Atrás</button></div></div></div>

@@ -35,7 +35,7 @@ class Player {
     this.i = i; this.cam = new THREE.PerspectiveCamera(50, 1, 0.3, 260); this.yaw = 0; this.pitch = 0.55; this.zoom = 1; this.manual = 0;
     this.focus = new THREE.Vector3(); this.aim = { x: 0, y: 0, z: 0, ent: null }; this.off = { x: 0, z: 6 }; this.keysAim = i === 1;
     this.inp = { t: 0, s: 0, lift: 0, hold: false, click: false, turbo: false };
-    this.el = $('.p' + (i + 1)); this.hintEl = this.el.querySelector('.hint'); this.toastEl = this.el.querySelector('.toast'); this.info = this.el.querySelector('.info');
+    this.el = $('.p' + (i + 1)); this.hintEl = this.el.querySelector('.hint'); this.toastEl = this.el.querySelector('.toast'); this.info = this.el.querySelector('.info'); this.guia = this.el.querySelector('.guia');
     const ring = (this.ring = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.1, 6, 28), new THREE.MeshBasicMaterial({ color: i ? '#38d0f2' : '#ffe14d', depthTest: false, transparent: true, opacity: 0.9 })));
     ring.rotation.x = Math.PI / 2; ring.renderOrder = 9; scene.add(ring);
   }
@@ -57,12 +57,14 @@ class Player {
 const players = [new Player(0), new Player(1)];
 const active = () => players.slice(0, st.n);
 setToast((t) => active().forEach((p) => p.say(t)));
+function haciaObjetivo(p) { const h = hint([p.m]), f = p.focus; if (!h.at) return null; const c = p.m.fixed ? { x: 9, z: -4 } : p.m.body.position, dx = h.at.x - c.x, dz = h.at.z - c.z; return Math.hypot(dx, dz) < 2 ? null : Math.atan2(dx, dz) + (p.m.id === 'grua' ? 0.4 : 0); } // un poco de costado, para que la grúa no tape
 function asignar() {
   if (!leccion()) return drawBar();
   const quien = active().map((p) => [p, p.suya()]);
   for (const [p, m] of quien) if (m && p.m && p.m !== m) { p.m.player = null; p.m = null; }
   for (const [p, m] of quien) if (m) p.take(m, true);
   for (const p of active()) if (!p.m) p.take(machines.find((m) => !m.player), true);
+  for (const p of active()) if (leccion() && p.m === leccion().m) { p.buscar = 1.6; p.yaw = haciaObjetivo(p) ?? p.yaw; }
   drawBar();
 }
 hooks.leccion = () => { clearInput(); asignar(); }; // suelta las teclas para que la máquina nueva no salga andando
@@ -153,6 +155,8 @@ function updateCam(p, dt) {
   const m = p.m, b = m.body.position;
   p.manual -= dt;
   if (!m.fixed && Math.abs(m.v) > 0.7 && p.manual < 0 && m.body.quaternion.vmult(C.Vec3.UNIT_Y).y > 0.4) p.yaw += clamp(wrap(heading(m.body) - p.yaw) * 1.8, -1.6, 1.6) * dt;
+  // V (o coma): la cámara gira sola hacia el objetivo
+  if (p.buscar > 0 || down.has(p.i ? 'Comma' : 'KeyV') || (st.n === 1 && down.has('Comma'))) { p.buscar = (p.buscar || 0) - dt; const y = haciaObjetivo(p); if (y !== null) { p.yaw += clamp(wrap(y - p.yaw) * 4, -2.6, 2.6) * dt; p.manual = Math.max(p.manual, 1.5); } }
   v3.set(b.x, b.y + 1.5, b.z);
   if (m.fixed) v3.set(9, 2.5, -4);
   if (m.crane) v3.lerp(m.hook, m.fixed ? 0.22 : 0.3);
@@ -221,12 +225,13 @@ function updateUI(dt) {
   $('#next').style.display = obra.done ? 'block' : 'none';
   const h = hint(active().map((p) => p.m));
   arrow.visible = !!h.at; if (h.at) arrow.base = h.at;
+  for (const p of active()) p.meta = hint([p.m]).at;
   for (const p of active()) {
     const m = p.m; p.hintEl.textContent = p.i ? hint([m]).text.replace(/tecla \d/, 'cambiá con M') : st.n === 2 ? hint([m]).text : h.text;
     if (m.fallen) p.hintEl.textContent = `¡Se cayó la grúa! Tocá ${p.i ? 'B' : 'T'} para armarla de nuevo`;
     else if (!m.fixed && !m.carrier && m.body.quaternion.vmult(C.Vec3.UNIT_Y).y < 0.4) p.hintEl.textContent = `¡Se volcó! Tocá ${p.i ? 'B' : 'T'} para enderezar`;
     let g = null;
-    if (m.id === 'excavadora') g = ['Balde', m.bucketLoad / SCOOP]; if (m.id === 'volcador') g = ['Tierra', m.load / TRUCK_CAP]; if (m.id === 'cemento') g = ['Cemento', m.tank / TANK]; if (m.id === 'topadora') g = [m.blade ? 'Pala abajo' : 'Pala arriba', m.carried / 8];
+    if (m.id === 'excavadora') g = ['Pala', m.bucketLoad / SCOOP]; if (m.id === 'volcador') g = ['Tierra', m.load / TRUCK_CAP]; if (m.id === 'cemento') g = ['Cemento', m.tank / TANK]; if (m.id === 'topadora') g = [m.blade ? 'Pala abajo' : 'Pala arriba', m.carried / 8];
     const p2 = p.i === 1, key = m.id + st.n;
     if (p.infoKey !== key) {
       p.infoKey = key;
@@ -287,6 +292,17 @@ obra.onDone = () => { if (!obra.done) return; const fin = obra.n >= ULTIMA, s = 
   $('#wN').textContent = fin ? 'Ver las misiones' : 'Siguiente misión'; $('#wE').style.display = fin ? 'none' : ''; st.paused = true; clearInput(); $('#win').classList.add('on'); };
 
 /* ---------- Bucle ---------- */
+const pv = new THREE.Vector3();
+function guia(p) { // flecha en el borde de la pantalla cuando el objetivo no se ve
+  const q = p.meta; let ver = false;
+  if (q && !st.paused) {
+    pv.set(q.x, q.y - 2, q.z).applyMatrix4(p.cam.matrixWorldInverse); const atras = pv.z > -0.5; pv.applyMatrix4(p.cam.projectionMatrix);
+    let x = pv.x, y = pv.y; if (atras) { x = -x; y = -1; }
+    ver = atras || Math.abs(x) > 0.96 || Math.abs(y) > 0.96;
+    if (ver) { const k = Math.max(Math.abs(x), Math.abs(y), 0.01), ex = x / k, ey = clamp(y / k, -0.35, 0.45); p.guia.style.left = 50 + ex * 42 + '%'; p.guia.style.top = 50 - ey * 42 + '%'; p.guia.querySelector('i').style.transform = `rotate(${Math.atan2(-y * vh, x * p.w)}rad)`; }
+  }
+  p.guia.classList.toggle('on', ver);
+}
 let acc = 0, time = 0;
 function tick(dt) {
   time += dt;
@@ -299,7 +315,7 @@ function tick(dt) {
     while (acc >= DT) { stepTools(); stepWorld(preStep); acc -= DT; }
     syncMeshes(dt);
     updateMissions(dt, machines.filter((m) => m.cargo).map((m) => m.cargo));
-    updateUI(dt);
+    updateUI(dt); active().forEach(guia);
     active().forEach((p, i) => audio.engine(i, true, clamp(Math.abs(p.m.v || 0) / 14 + Math.abs(p.m.angV) * 0.25 + (p.inp.t ? 0.2 : 0), 0, 1)));
     if (st.n === 1) audio.engine(1, false, 0);
   }

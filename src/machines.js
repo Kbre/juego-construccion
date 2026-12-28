@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import * as M from './models.js';
 import * as Q from './maquinas.js';
-import { C, DT, G, world, setStatic, setDynamic, terrain, ents, scene, addEntity, removeEntity, hitRoot, uproot, boxShape, boxCorners, puff } from './world.js';
+import { C, DT, G, world, setStatic, setDynamic, terrain, ents, scene, addEntity, removeEntity, hitRoot, uproot, boxShape, boxCorners, puff, PESADO } from './world.js';
 import { audio } from './audio.js';
 import { S } from './terrain.js';
 
@@ -14,6 +14,7 @@ export const machines = [];
 export const hooks = {}; // funciones que define el módulo de misiones
 export const DUMP = { x: -30, z: 10, r: 7 }, MIX = { x: 28, z: 6, r: 4.5 };
 export const TABLERO = 1 << 21; // grupo del piso de los puentes
+const SIN = 2 | PESADO | 0b1111111000; // con esto el brazo no choca por el motor: lo resuelve empujar()
 export const TRUCK_CAP = 8, TANK = 4, SCOOP = 2;
 
 const DEF = [
@@ -21,21 +22,21 @@ const DEF = [
     boxes: [[1.6, 0.4, 1.95, 0, 0.6, 0], [1.35, 0.75, 1.6, 0, 1.75, -0.3], [1.6, 0.3, 1.8, 0, 0.5, 0]], top: 3.2, home: [-4, 13.2, Math.PI], cam: [15, 0.55],
     help: ['Clic: cavar / soltar tierra', 'Rueda: brazo arriba y abajo'] },
   { id: 'topadora', name: 'Topadora', model: Q.dozer, mass: 3000, ride: 0.95, speed: 7, acc: 8.5, turn: 1.3, tank: true, w: [[1.35, 1.8], [1.35, -1.8], [-1.35, 1.8], [-1.35, -1.8]],
-    boxes: [[1.7, 0.7, 2.05, 0, 0.9, 0], [0.85, 0.87, 0.87, 0, 2.63, -0.85], [2.3, 0.5, 0.2, 0, 1.05, 2.9], [0.6, 0.5, 1.1, 0, 1.6, 1.3]], top: 3.5, home: [4, 14, Math.PI], cam: [14, 0.55],
+    boxes: [[1.7, 0.7, 2.05, 0, 0.9, 0], [0.85, 0.87, 0.87, 0, 2.63, -0.85], [2.3, 0.5, 0.2, 0, 1.05, 2.9], [0.6, 0.5, 1.1, 0, 1.6, 1.3]], top: 3.5, home: [7, 17, Math.PI], cam: [14, 0.55],
     help: ['Clic: bajar / subir la pala', 'Avanzá para emparejar la tierra'] },
   { id: 'volcador', name: 'Camión volcador', model: Q.dumper, mass: 2200, ride: 0.95, speed: 12, acc: 6, turn: 1.2, w: [[1.25, 2.2], [1.25, -2.5], [-1.25, 2.2], [-1.25, -2.5]],
     boxes: [[1.25, 0.4, 3.3, 0, 0.95, 0], [1.15, 0.9, 0.62, 0, 2.05, 1.92], [1.45, 0.1, 2.05, 0, 1.5, -1.05], [0.09, 0.65, 2.05, 1.4, 2.18, -1.05], [0.09, 0.65, 2.05, -1.4, 2.18, -1.05], [1.45, 0.8, 0.09, 0, 2.35, 0.85], [1.55, 0.35, 3.1, 0, 0.6, 0], [1.2, 0.75, 0.6, 0, 1.18, 3.03]], top: 3.4, home: [-11.5, 10.5, -Math.PI / 2], cam: [16, 0.5],
     help: ['Mantené clic: levantar la caja', 'La tierra cae por atrás'] },
   { id: 'cemento', name: 'Camión de cemento', model: Q.mixer, mass: 2300, ride: 0.95, speed: 11, acc: 5.5, turn: 1.2, w: [[1.25, 2.2], [1.25, -2.5], [-1.25, 2.2], [-1.25, -2.5]],
-    boxes: [[1.25, 0.4, 3.3, 0, 0.95, 0], [1.15, 0.9, 0.62, 0, 2.05, 1.92], [1.2, 1.2, 2, 0, 2.7, -1], [1.55, 0.35, 3.1, 0, 0.6, 0], [1.2, 0.75, 0.6, 0, 1.18, 3.03]], top: 4.1, home: [14, 14, -2.2], cam: [15, 0.6],
+    boxes: [[1.25, 0.4, 3.3, 0, 0.95, 0], [1.15, 0.9, 0.62, 0, 2.05, 1.92], [1.2, 1.2, 2, 0, 2.7, -1], [1.55, 0.35, 3.1, 0, 0.6, 0], [1.2, 0.75, 0.6, 0, 1.18, 3.03]], top: 4.1, home: [41, 6, -Math.PI / 2], cam: [15, 0.6],
     help: ['Mantené clic: echar cemento', 'Cargá cemento junto al silo'] },
   { id: 'torre', name: 'Grúa torre', model: Q.tower, fixed: true, mass: 0, ride: 9, top: 24, boxes: [[0.85, 11, 0.85, 0, 12, 0], [0.5, 0.6, 19.5, 0, 23.4, 11.5], [1.2, 1.5, 1.2, 0, 22.3, -7.6]], home: [0, -17, 0], crane: true, minR: 3, maxR: 30, slew: 0.34, slewA: 0.3, reachV: 4.5, cam: [37, 0.82],
     help: ['Clic: agarrar / soltar', 'Rueda: gancho arriba y abajo'] },
   { id: 'grua', name: 'Grúa móvil', model: Q.crane, mass: 3600, ride: 0.95, speed: 9, acc: 4.8, turn: 1, w: [[1.35, 3], [1.35, -3.3], [-1.35, 3], [-1.35, -3.3]],
-    boxes: [[1.45, 0.5, 4.1, 0, 1.05, 0], [1.1, 0.7, 1.6, 0, 2.3, -1.4], [1.35, 0.92, 0.68, 0, 1.33, 3.55], [1.65, 0.35, 3.8, 0, 0.6, 0]], top: 3, home: [-20, 18, 2.6], crane: true, minR: 5.5, maxR: 18, slew: 0.6, slewA: 0.7, reachV: 4.5, cam: [25, 0.55],
+    boxes: [[1.45, 0.5, 4.1, 0, 1.05, 0], [1.1, 0.7, 1.6, 0, 2.3, -1.4], [1.35, 0.92, 0.68, 0, 1.33, 3.55], [1.65, 0.35, 3.8, 0, 0.6, 0]], top: 3, home: [-21, 24, -2], crane: true, minR: 5.5, maxR: 18, slew: 0.6, slewA: 0.7, reachV: 4.5, cam: [25, 0.55],
     help: ['Clic: agarrar / soltar', 'Rueda: gancho arriba y abajo'] },
   { id: 'aplanadora', name: 'Aplanadora', model: Q.roller, mass: 2800, ride: 0.95, speed: 7, acc: 5.5, turn: 1.2, tank: true, w: [[1.2, 1.8], [1.05, -1.5], [-1.2, 1.8], [-1.05, -1.5]],
-    boxes: [[1.4, 0.5, 2.6, 0, 0.95, 0], [0.72, 0.5, 1.4, 0, 1.55, -1.65], [0.95, 0.95, 0.85, 0, 2.65, -0.72]], top: 3.6, home: [11, 19, Math.PI], cam: [14, 0.55],
+    boxes: [[1.4, 0.5, 2.6, 0, 0.95, 0], [0.72, 0.5, 1.4, 0, 1.55, -1.65], [0.95, 0.95, 0.85, 0, 2.65, -0.72]], top: 3.6, home: [17, 13, -2.2], cam: [14, 0.55],
     help: ['Pasá por arriba para alisar', 'Sirve para los últimos retoques'] },
 ];
 
@@ -57,7 +58,7 @@ DEF.forEach((d, i) => {
   m.body.shapes.forEach((q) => { q.collisionFilterMask = ~TABLERO; }); // sobre los puentes andan con sus ruedas (ver terrain.decks)
   if (d.id === 'excavadora') {
     Object.assign(m, { rad: 5.5, h: 3, hover: 2, bucketLoad: 0, curl: -2.9, phase: 'libre', pt: 0 });
-    const a = (m.arm = new C.Body({ type: C.Body.KINEMATIC, mass: 0, collisionFilterGroup: 2, collisionFilterMask: ~(2 | (1 << (i + 3))) }));
+    const a = (m.arm = new C.Body({ type: C.Body.KINEMATIC, mass: 0, collisionFilterGroup: 2, collisionFilterMask: ~SIN }));
     a.addShape(new C.Sphere(0.75)); a.position.set(0, 60, 0); a.allowSleep = false; a.armOf = m; world.addBody(a);
   }
   if (d.id === 'topadora') Object.assign(m, { blade: false, carried: 0, bladeY: 0.9 });
@@ -187,7 +188,7 @@ function blocked(m, a, b) {
 }
 // Caja que sigue a un tramo del brazo y empuja lo que toca
 function limb(m, half) {
-  const b = new C.Body({ type: C.Body.KINEMATIC, mass: 0, collisionFilterGroup: 2, collisionFilterMask: ~(2 | m.body.collisionFilterGroup) });
+  const b = new C.Body({ type: C.Body.KINEMATIC, mass: 0, collisionFilterGroup: 2, collisionFilterMask: ~SIN });
   b.addShape(new C.Box(new C.Vec3(...half))); b.position.set(0, 80, 0); b.allowSleep = false; b.armOf = m; world.addBody(b);
   return { b, to: new C.Vec3(0, 80, 0), q: new C.Quaternion() };
 }
@@ -198,6 +199,63 @@ function moveLimb(l, a, b, back) { // centrada en el tramo a-b, o a `back` metro
 }
 // Prueba la pose nueva; si el brazo choca con algo fijo, vuelve a la anterior (y rebota el chasis si venía manejando)
 const wa = new THREE.Vector3(), wb = new THREE.Vector3(), wc = new THREE.Vector3();
+/* Brazo contra cosas pesadas (máquinas, bloques): fuerza limitada y reacción sobre la propia máquina.
+   Puede correrlas de a poco; no las lanza. Lo liviano sí lo resuelve el motor de física. */
+const EMPUJE = 0.8, FUERZA = 34000, pb = new C.Vec3(), pl = new C.Vec3(), nB = new C.Vec3(), iq = new C.Quaternion(), jv = new C.Vec3(), jr = new C.Vec3();
+const muestras = (seg) => { const o = []; for (const [a, b, r, paso] of seg) { const n = Math.max(1, Math.ceil(a.distanceTo(b) / paso)); for (let k = 1; k <= n; k++) o.push([a.x + ((b.x - a.x) * k) / n, a.y + ((b.y - a.y) * k) / n, a.z + ((b.z - a.z) * k) / n, r]); } return o; };
+// Contacto más hondo entre el brazo y un cuerpo: { pen, n (del brazo hacia el cuerpo), x, z }
+function toque(pts, b) {
+  let best = null;
+  for (const [x, y, z, r] of pts) {
+    if (Math.hypot(x - b.position.x, z - b.position.z) > b.boundingRadius + r) continue;
+    b.pointToLocalFrame(pb.set(x, y, z), pl);
+    for (let i = 0; i < b.shapes.length; i++) {
+      const h = b.shapes[i].halfExtents; if (!h) continue;
+      const q = b.shapeOrientations[i].inverse(iq).vmult(pl.vsub(b.shapeOffsets[i])), c = new C.Vec3(clamp(q.x, -h.x, h.x), clamp(q.y, -h.y, h.y), clamp(q.z, -h.z, h.z)), d = c.vsub(q), l = d.length();
+      let pen, n;
+      if (l > 1e-5) { pen = r - l; n = d.scale(1 / l); }
+      else { // el punto está adentro: sale hacia el centro del cuerpo
+        pen = r + 0.3; n = new C.Vec3(-q.x, 0, -q.z); n.normalize();
+      }
+      if (pen > 0 && (!best || pen > best.pen)) best = { pen, x, z, n: b.quaternion.vmult(b.shapeOrientations[i].vmult(n)) };
+    }
+  }
+  return best;
+}
+const pesados = (m) => ents.filter((e) => e.pesado && e !== m && !e.carrier && e.body.type === C.Body.DYNAMIC && Math.hypot(e.body.position.x - m.body.position.x, e.body.position.z - m.body.position.z) < 24);
+const hondo = (m, seg) => { const pts = muestras(seg); let p = 0; for (const e of pesados(m)) { const t = toque(pts, e.body); if (t) p = Math.max(p, t.pen); } return p; };
+function brazoPesado(m, old, pose, lines, dt) {
+  if (m.cargo) { m.seg = null; return; }
+  const pen = hondo(m, lines()), sube = pen > (m.penA || 0) + 1e-3;
+  if (pen > 0.02 && sube) { // el brazo avanza contra algo pesado: pierde velocidad, y se planta si ya está muy apretado
+    const vel = Math.hypot(wrap(m.ang - old.ang) * m.rad, m.rad - old.rad, old.h === undefined ? 0 : m.h - old.h) / dt, k = pen > 0.4 ? 0 : Math.min(1, EMPUJE / Math.max(vel, 0.01));
+    if (k < 1) {
+      if ((m.golpeT || 0) <= 0 && vel > 2) { m.golpeT = 0.6; audio.thud(Math.max(4, Math.min(9, vel)), 2000); audio.clank(); G.shakes.push({ x: m.body.position.x, z: m.body.position.z, a: 0.12 }); }
+      m.ang = wrap(old.ang + wrap(m.ang - old.ang) * k); m.rad = old.rad + (m.rad - old.rad) * k; if (old.h !== undefined) m.h = old.h + (m.h - old.h) * k;
+      m.angV *= k; if (m.radV) m.radV *= k;
+      pose(); m.mesh.updateMatrixWorld(true);
+    }
+  }
+  m.golpeT = (m.golpeT || 0) - dt;
+  const seg = lines(); m.penA = hondo(m, seg); m.segP = m.body.position.clone(); m.seg = seg.map(([a, b, r, p]) => [a.clone(), b.clone(), r, p]);
+}
+function empujar(m) { // en cada paso de física: impulso limitado, igual y contrario para las dos
+  if (!m.seg || m.segP.distanceTo(m.body.position) > 1.5) return; // recién la movieron de lugar
+  const A = m.body, pts = muestras(m.seg);
+  for (const e of pesados(m)) {
+    const b = e.body, t = toque(pts, b); if (!t) continue;
+    if (e.isMachine) m.push = b.position;
+    const n = t.n; if (Math.abs(n.y) < 0.75) { n.y = 0; n.normalize(); }
+    const w = clamp(m.angV * 0.5, -0.4, 0.4), cierre = (A.velocity.x + w * (t.z - A.position.z) - b.velocity.x) * n.x + (A.velocity.z - w * (t.x - A.position.x) - b.velocity.z) * n.z - b.velocity.y * n.y;
+    const choque = (A.velocity.x - b.velocity.x) * n.x + (A.velocity.z - b.velocity.z) * n.z, mr = 1 / (1 / A.mass + 1 / b.mass);
+    const J = clamp((cierre + Math.min(1, t.pen * 2)) * mr, 0, (FUERZA + 26000 * Math.max(0, choque - 1)) * DT);
+    if (J <= 0) continue;
+    b.wakeUp(); A.wakeUp();
+    if (choque > 3 && (m.golpeT || 0) <= 0) { m.golpeT = 0.6; audio.thud(Math.min(12, choque), mr); audio.clank(); G.shakes.push({ x: t.x, z: t.z, a: Math.min(0.5, (choque * mr) / 30000) }); puff(t.x, b.position.y, t.z, 12, '#e6cfa8', { speed: 3, size: 0.3, spread: 2, g: 2 }); }
+    n.scale(J, jv); jr.set(t.x - b.position.x, 0, t.z - b.position.z); b.applyImpulse(jv, jr);
+    if (Math.abs(n.y) < 0.75) { jv.scale(-1, jv); A.applyImpulse(jv, jr.set(0, 0, 0)); }
+  }
+}
 function guardArm(m, old, pose, segs) {
   const test = () => { m.mesh.position.copy(m.body.position); m.mesh.quaternion.copy(m.body.quaternion); m.mesh.updateMatrixWorld(true); return segs(); };
   pose();
@@ -240,6 +298,10 @@ function drive(m) {
   if (b.sleepState === C.Body.SLEEPING) { m.v = 0; return; }
   b.quaternion.vmult(C.Vec3.UNIT_Y, up); b.quaternion.vmult(C.Vec3.UNIT_Z, f); b.quaternion.vmult(C.Vec3.UNIT_X, s);
   const v = (m.v = b.velocity.dot(f));
+  // La carga pesa: cambia la masa del camión y le cuesta más arrancar y frenar
+  const peso = m.mass + (m.load || 0) * 260 + (m.tank || 0) * 260;
+  if (Math.abs(peso - b.mass) > 60) { b.mass = peso; b.updateMassProperties(); }
+  const carga = m.mass / b.mass;
   // Ayuda para no volcar por accidente: la endereza suavemente según la pendiente del piso
   if (up.y > 0.15 && !m.carrier && (m.ground || m.bodyGround)) {
     terrain.topNormal(b.position.x, b.position.z, b.position.y - 0.5, nn); up.cross(nn, ax);
@@ -251,7 +313,8 @@ function drive(m) {
   // Todo cambio de velocidad tiene un límite (motor, frenos y agarre), así se siente la masa
   const g = -G.gravity, k = m.ground >= 3 || m.bodyGround ? 1 : 0.4;
   const max = m.speed * (turbo ? 2 : 1) * (m.blade ? 0.75 : 1) * (t < 0 ? 0.7 : 1), goal = t * max;
-  const lim = !t ? (m.player || m.tracked ? 0.75 : 0.5) * g : m.acc * (turbo ? 1.7 : 1) * (goal * v < 0 ? 2 : 1);
+  const lim = !t ? (!m.player ? 0.6 * g : m.tracked ? 0.45 * g : Math.abs(v) > 1 ? 0.45 * g : 0.6 * g) // sin acelerar sigue rodando un poco
+      : goal * v < 0 ? 0.6 * g : m.acc * carga * (turbo ? 1.7 : 1);
   b.velocity.addScaledVector(clamp(goal - v, -lim * DT, lim * DT) * k, f, b.velocity);
   const grip = 0.95 * g * DT; m.slip = b.velocity.dot(s);
   b.velocity.addScaledVector(clamp(-m.slip, -grip, grip) * k, s, b.velocity);
@@ -328,6 +391,7 @@ function crane(m, aim, inp, dt) {
       const r = m.rad + 0.9, H = 13.5, L = Math.hypot(r, H);
       p.turret.rotation.y = m.ang; p.boom.rotation.x = -Math.atan2(H, r); p.extend(L);
     }, () => { p.boom.getWorldPosition(wa); p.inner.getWorldPosition(m.tip); return blocked(m, wa, m.tip); });
+    brazoPesado(m, old, () => { const r = m.rad + 0.9; p.turret.rotation.y = m.ang; p.boom.rotation.x = -Math.atan2(13.5, r); p.extend(Math.hypot(r, 13.5)); }, () => { p.boom.getWorldPosition(wa); p.inner.getWorldPosition(m.tip); return [[wa, m.tip, 0.45, 1]]; }, dt);
     p.boom.getWorldPosition(wa); p.inner.getWorldPosition(m.tip); moveLimb(m.limbs[0], wa, m.tip, 8);
   }
   if (m.clankT > 0) m.clankT -= dt;
@@ -394,10 +458,10 @@ function excavate(m, aim, inp, dt, say) {
   if (aim && m.phase === 'libre') {
     m.body.pointToLocalFrame(new C.Vec3(ax, ay, az), loc);
     const e = wrap(Math.atan2(loc.x, loc.z) - m.ang);
-    m.angV = to(m.angV, clamp(e * 4, -1.9, 1.9), 7 * dt);
-    m.rad += clamp((clamp(Math.hypot(loc.x, loc.z), 3.6, 9) - m.rad) * 5, -9, 9) * dt;
+    m.angV = to(m.angV, clamp(e * 3, -1.4, 1.4), 4 * dt);
+    m.rad += clamp((clamp(Math.hypot(loc.x, loc.z), 3.6, 9) - m.rad) * 5, -6, 6) * dt;
     m.err = Math.abs(e) + Math.abs(clamp(Math.hypot(loc.x, loc.z), 3.6, 9) - m.rad) * 0.2;
-    m.h += clamp((clamp(loc.y + m.hover, -3.5, 6.5) - m.h) * 5, -9, 9) * dt;
+    m.h += clamp((clamp(loc.y + m.hover, -3.5, 6.5) - m.h) * 5, -6, 6) * dt;
   } else m.angV = to(m.angV, m.phase === 'libre' ? yieldTo(m) : 0, 9 * dt);
   m.ang = wrap(m.ang + m.angV * dt);
   const tp = p.bucket.getWorldPosition(m.tool), gy = terrain.height(tp.x, tp.z);
@@ -436,6 +500,7 @@ function excavate(m, aim, inp, dt, say) {
   p.boom.rotation.x = -b1; p.stick.rotation.x = -(b2 - b1); p.bucket.rotation.x = -(m.curl - b2);
   };
   guardArm(m, old, pose, () => { p.boom.getWorldPosition(wa); p.stick.getWorldPosition(wb); p.bucket.getWorldPosition(wc); return blocked(m, wa, wb) || blocked(m, wb, wc); });
+  brazoPesado(m, old, pose, () => { p.boom.getWorldPosition(wa); p.stick.getWorldPosition(wb); p.bucket.getWorldPosition(wc); return [[wa, wb, 0.4, 0.7], [wb, wc, 0.35, 0.6], [wc, wc, 0.7, 1]]; }, dt);
   p.boom.getWorldPosition(wa); p.stick.getWorldPosition(wb); p.bucket.getWorldPosition(wc);
   moveLimb(m.limbs[0], wa, wb); moveLimb(m.limbs[1], wb, wc);
   if (m.clankT > 0) m.clankT -= dt;
@@ -526,13 +591,13 @@ function mixCement(m, aim, inp, dt, say) {
 
 /* ---------- Actualización ---------- */
 export function preStep() {
-  for (const m of machines) { drive(m); if (m.crane) ropeForce(m); }
+  for (const m of machines) { drive(m); if (m.crane) ropeForce(m); if (m.limbs) empujar(m); }
   for (const m of machines) if (m.limbs) for (const l of m.limbs) {
     const p = l.b.position, k = Math.hypot(l.to.x - p.x, l.to.y - p.y, l.to.z - p.z) > 5;
     if (k) { p.copy(l.to); l.b.velocity.setZero(); } else l.to.vsub(p, l.b.velocity), l.b.velocity.scale(1 / DT, l.b.velocity);
     const v = l.b.velocity.length(); if (v > 14) l.b.velocity.scale(14 / v, l.b.velocity);
     l.b.quaternion.copy(l.q); l.b.aabbNeedsUpdate = true;
-    l.b.collisionFilterMask = m.cargo ? 0 : ~(2 | m.body.collisionFilterGroup); // con carga, que no se enganche con lo que cuelga
+    l.b.collisionFilterMask = m.cargo ? 0 : ~SIN; // con carga, que no se enganche con lo que cuelga
   }
   const e = byId.excavadora, a = e.arm, t = e.tool;
   a.velocity.set(clamp((t.x - a.position.x) / DT, -14, 14), clamp((t.y - 0.4 - a.position.y) / DT, -14, 14), clamp((t.z - a.position.z) / DT, -14, 14));
@@ -542,6 +607,12 @@ export function updateMachine(m, player, dt) {
   m.input.t = inp ? inp.t : 0; m.input.s = inp ? inp.s : 0; m.input.turbo = inp && inp.turbo;
   m.spin += m.v * dt;
   const p = m.mdl;
+  if (!m.fixed && !m.limbs && dt > 0) { // cabecea al acelerar y frenar, y se inclina en las curvas
+    const a = clamp((m.v - (m.v0 ?? m.v)) / dt, -14, 14), on = m.ground >= 3 ? 1 : 0; m.v0 = m.v;
+    m.cab = (m.cab || 0) + (-a * 0.0022 * on - (m.cab || 0)) * Math.min(1, 6 * dt);
+    m.rol = (m.rol || 0) + (clamp(m.v * (m.yawRate || 0) * 0.0025, -0.035, 0.035) * on - (m.rol || 0)) * Math.min(1, 6 * dt);
+    p.root.rotation.x = m.cab; p.root.rotation.z = m.rol;
+  }
   m.steer = to(m.steer || 0, m.input.s * 0.5, 2.5 * dt);
   if (p.wheels) p.wheels.forEach((w, i) => { w.rotation.x = m.spin / p.wheelR; if (i < p.steerN) w.rotation.y = m.steer; });
   if (p.tracks) { const y = (m.yawRate || 0) * p.tracks.x; m.tl = (m.tl || 0) + (m.v + y) * dt; m.tr = (m.tr || 0) + (m.v - y) * dt; Q.moveTracks(p, m.tl, m.tr); }

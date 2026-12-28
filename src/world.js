@@ -56,13 +56,14 @@ export function updateParticles(dt) {
 export const CONFETI = ['#ff5b8a', '#ffd21f', '#35b56a', '#2f9be8', '#b46cf0'];
 
 /* ---------- Entidades ---------- */
+export const PESADO = 1 << 19; // grupo de lo que pesa 300 kg o más
 export function addEntity(o) {
-  const e = { impactT: 0, ground: 0, ...o };
+  const e = { impactT: 0, ground: 0, pesado: o.mass >= 300, ...o };
   const b = (e.body = new C.Body({ mass: e.mass, linearDamping: e.linDamp ?? 0.02, angularDamping: e.angDamp ?? 0.2, sleepSpeedLimit: 0.25, sleepTimeLimit: 0.6 }));
   for (const s of e.shapes) b.addShape(s.shape, new C.Vec3(...(s.at || [0, 0, 0])));
   b.position.set(...e.pos);
   if (e.yaw) b.quaternion.setFromEuler(0, e.yaw, 0);
-  b.ent = e;
+  b.ent = e; if (e.pesado || e.sinBrazo) b.collisionFilterGroup = PESADO; // sinBrazo: el brazo lo atraviesa
   world.addBody(b);
   b.updateMassProperties();
   scene.add(e.mesh);
