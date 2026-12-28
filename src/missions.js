@@ -206,6 +206,7 @@ const LOOSE = ['techo', 'antena', 'puente', 'viejo', 'escombro', 'bloque'];
 const sacar = (e) => { machines.forEach((m) => { if (m.cargo === e) release(m, true); if (m.auto && m.auto.ent === e) m.auto = null; }); if (!e.gone) { e.slot = null; removeEntity(e); } };
 let L0 = null;
 export function startObra(n) {
+  hooks.repararTodo && hooks.repararTodo();
   // Limpia lo que quedó de la misión anterior
   [...obra.slots, obra.roofSlot, ...obra.extra].forEach((s) => { if (s && s.ent) { sacar(s.ent); s.ent = null; } });
   obra.items.forEach(sacar); ents.filter((e) => LOOSE.includes(e.kind) && !e.slot).forEach(sacar); ents.filter((e) => e.kind === 'viejo').forEach(sacar);
@@ -229,7 +230,7 @@ export function startObra(n) {
   hooks.paisaje && hooks.paisaje();
   hooks.leccion && hooks.leccion();
 }
-function item(k, x, z, yaw = 0) { const e = hooks.prop(k, x, z, yaw); obra.items.push(e); return e; }
+function item(k, x, z, yaw = 0) { const e = hooks.prop(k, x, z, yaw); e.vida = 1; e.deMision = true; obra.items.push(e); return e; }
 function abrirPiso() { obra.siteReady = true; terrain.finishSite(); slab.visible = true; for (const e of ents) if (e.mass) e.body.wakeUp(); }
 function bloqueLleno() {
   if (ents.some((e) => e.kind === 'bloque' && e.filled && !e.slot && inReach(e))) return;

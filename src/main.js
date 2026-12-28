@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { scene, terrain, ents, stepWorld, syncMeshes, updateParticles, castAim, G, DT, C } from './world.js';
-import { machines, byId, updateMachine, preStep, stepTools, heading, straighten, jump, sendHome, hooks, TRUCK_CAP, TANK, SCOOP } from './machines.js';
+import { machines, byId, updateMachine, preStep, stepTools, heading, jump, sendHome, hooks, TRUCK_CAP, TANK, SCOOP } from './machines.js';
+import { arreglar, avisoRoto, updateDanio, iniciarDanio, rotos } from './danio.js';
 import { obra, startObra, jugarObra, leccion, progreso, ULTIMA, loadCity, buildScenery, updateMissions, steps, hint, setToast, OBRAS } from './missions.js';
 import { audio } from './audio.js';
 import { updateHyd } from './models.js';
@@ -52,6 +53,7 @@ class Player {
     this.yaw = m.fixed ? 2.5 : heading(m.body); this.pitch = m.cam[1]; this.manual = 0; this.snap = true;
     this.off = m.fixed ? { x: 12, z: 8 } : { x: 0, z: 0 };
     if (!m.fixed) { const h = heading(m.body), d = m.id === 'cemento' ? -7 : 7; this.off = { x: Math.sin(h) * d, z: Math.cos(h) * d }; }
+    this.quieto = true; this.mov = 0; // el brazo no se mueve hasta que se apunte de nuevo
     this.infoKey = ''; drawBar();
   }
 }
@@ -104,7 +106,11 @@ cv.addEventListener('pointerup', (e) => { if (e.button === 0) mouse.l = false; e
 cv.addEventListener('pointermove', (e) => {
   const p = players[0];
   if (mouse.r) { p.yaw -= (e.clientX - mouse.x) * 0.006; p.pitch = clamp(p.pitch + (e.clientY - mouse.y) * 0.004, 0.12, 1.4); p.manual = 3; }
-  else if (Math.abs(e.clientX - mouse.x) + Math.abs(e.clientY - mouse.y) > 2) p.keysAim = false;
+  else {
+    const d = Math.abs(e.clientX - mouse.x) + Math.abs(e.clientY - mouse.y);
+    if (d > 2) p.keysAim = false;
+    if ((p.mov += d) > 12) p.quieto = false;
+  }
   mouse.x = e.clientX; mouse.y = e.clientY;
 });
 cv.addEventListener('wheel', (e) => { e.preventDefault(); mouse.wheel -= Math.sign(e.deltaY); }, { passive: false });
@@ -113,6 +119,7 @@ function readInput(dt) {
   const [a, b] = players, solo = st.n === 1, I = a.inp;
   const two = (p, inp) => {
     const x = ax('KeyJ', 'KeyL'), z = ax('KeyI', 'KeyK');
+    if (x || z || inp.click) p.quieto = false;
     if (x || z) {
       if (!p.keysAim) { p.keysAim = true; const o = p.m.body.position; p.off = { x: p.aim.x - o.x, z: p.aim.z - o.z }; }
       const s = Math.sin(p.yaw), c = Math.cos(p.yaw), v = (p.m.crane ? 13 : 9) * dt;
@@ -128,12 +135,13 @@ function readInput(dt) {
   if (a.wl) { I.lift += Math.sign(a.wl) * 1.4; a.wl = Math.abs(a.wl) <= dt ? 0 : a.wl - Math.sign(a.wl) * dt; }
   I.hold = mouse.l || (solo && down.has('KeyP')); I.click = mouse.click || (solo && hits('KeyP')); I.turbo = any('Space') || (solo && down.has('Enter'));
   const cy = ax('KeyQ', 'KeyE'); if (cy) { a.yaw += cy * 1.9 * dt; a.manual = 3; }
+  if (I.click) a.quieto = false;
   if (solo) two(a, I);
   for (let i = 0; i < 7; i++) if (hits('Digit' + (i + 1), 'Numpad' + (i + 1))) a.take(machines[i]);
   const cycle = (p) => { for (let k = 1; k < 8; k++) { const m = machines[(p.m.num - 1 + k) % 7]; if (!m.player) return p.take(m); } };
   if (hits('Tab') || (solo && hits('KeyM'))) cycle(a);
   if (hits('KeyH') || (solo && hits('KeyN'))) audio.horn();
-  if (hits('KeyT') || (solo && hits('KeyB'))) straighten(a.m);
+  if (hits('KeyT') || (solo && hits('KeyB'))) arreglar(a.m);
   if (hits('KeyX') || (solo && hits('Period'))) jump(a.m);
   if (hits('KeyC')) { a.zoom = a.zoom < 0.9 ? 1 : a.zoom < 1.2 ? 1.5 : 0.65; }
   if (hits('KeyG')) moon();
@@ -143,7 +151,7 @@ function readInput(dt) {
     two(b, J);
     if (hits('KeyM')) cycle(b);
     if (hits('KeyN')) audio.horn();
-    if (hits('KeyB')) straighten(b.m);
+    if (hits('KeyB')) arreglar(b.m);
     if (hits('Period')) jump(b.m);
   }
   hit.clear(); mouse.click = false; mouse.wheel = 0;
@@ -231,14 +239,17 @@ function updateUI(dt) {
     const m = p.m; p.hintEl.textContent = p.i ? hint([m]).text.replace(/tecla \d/, 'cambiá con M') : st.n === 2 ? hint([m]).text : h.text;
     if (m.fallen) p.hintEl.textContent = `¡Se cayó la grúa! Tocá ${p.i ? 'B' : 'T'} para armarla de nuevo`;
     else if (!m.fixed && !m.carrier && m.body.quaternion.vmult(C.Vec3.UNIT_Y).y < (m.volc && !m.cargo ? 0.8 : 0.4)) p.hintEl.textContent = `¡Se volcó! Tocá ${p.i ? 'B' : 'T'} para enderezar`;
+    const av = avisoRoto(m), tk = p.i ? 'B' : 'T';
+    if (av && av.propia) p.hintEl.textContent = av.yendo ? 'Reparando…' : `¡Está rota! Tocá ${tk} para repararla`; else if (av) p.hintEl.textContent += ` · ${tk}: reparar ${av.otra}`;
     let g = null;
     if (m.id === 'excavadora') g = ['Pala', m.bucketLoad / SCOOP]; if (m.id === 'volcador') g = ['Tierra', m.load / TRUCK_CAP]; if (m.id === 'cemento') g = ['Cemento', m.tank / TANK]; if (m.id === 'topadora') g = [m.blade ? 'Pala abajo' : 'Pala arriba', m.carried / 8];
     const p2 = p.i === 1, key = m.id + st.n;
     if (p.infoKey !== key) {
       p.infoKey = key;
       const hp = m.help.map((t) => (p2 ? t.replace('Mantené clic', 'Mantené P').replace('Clic', 'P').replace('Rueda', 'U y O') : t));
-      p.info.innerHTML = `<h3>${m.name}</h3>${g ? '<div class="gt"></div><div class="g"><i></i></div>' : ''}${hp.join('<br>')}<br>${m.fixed ? '' : p2 ? HTMLK('Flechas') + ' manejar' : HTMLK('WASD') + ' manejar'}`;
+      p.info.innerHTML = `<h3>${m.name}</h3>${g ? '<div class="gt"></div><div class="g"><i></i></div>' : ''}${m.fixed ? '' : '<div class="gt">Estado</div><div class="g es"><i></i></div>'}${hp.join('<br>')}<br>${m.fixed ? '' : p2 ? HTMLK('Flechas') + ' manejar' : HTMLK('WASD') + ' manejar'}`;
     }
+    if (!m.fixed) { const v = p.info.querySelector('.es i'); v.style.width = clamp(m.vida, 0, 1) * 100 + '%'; v.style.background = m.vida > 0.5 ? '#35b56a' : m.vida > 0.35 ? '#ffb514' : '#e8453c'; }
     if (g) { p.info.querySelector('.gt').textContent = g[0]; p.info.querySelector('.g i').style.width = clamp(g[1], 0, 1) * 100 + '%'; }
   }
 }
@@ -314,7 +325,7 @@ function tick(dt) {
     for (const m of machines) updateMachine(m, m.player, dt);
     acc = Math.min(acc + dt, DT * 3.01);
     while (acc >= DT) { stepTools(); stepWorld(preStep); acc -= DT; }
-    syncMeshes(dt);
+    updateDanio(dt); syncMeshes(dt);
     updateMissions(dt, machines.filter((m) => m.cargo).map((m) => m.cargo));
     updateUI(dt); active().forEach(guia);
     active().forEach((p, i) => audio.engine(i, true, clamp(Math.abs(p.m.v || 0) / 14 + Math.abs(p.m.angV) * 0.25 + (p.inp.t ? 0.2 : 0), 0, 1)));
@@ -356,10 +367,10 @@ makeThumbs();
 bar.innerHTML = machines.map((m, i) => `<button title="${m.name}" aria-label="${m.name}"><img src="${thumbs[i]}" alt=""><b>${m.num}</b></button>`).join('');
 machines.forEach((m, i) => { bar.children[i].onclick = (e) => { e.currentTarget.blur(); players[0].take(m); }; });
 hooks.paisaje = () => sortear(scene);
-buildScenery(); loadCity(); startObra(Math.min(progreso.ult, progreso.max));
+buildScenery(); iniciarDanio(); loadCity(); startObra(Math.min(progreso.ult, progreso.max));
 if (!players[0].m) players[0].take(byId.excavadora, true);
 $('#ui').style.visibility = 'hidden'; players[1].ring.visible = false;
 machines.forEach((m) => updateMachine(m, null, 0.016)); syncMeshes(0);
 applyQ(); addEventListener('resize', resize);
 requestAnimationFrame(loop);
-window.__juego = { tick, render, players, machines, byId, obra, ents, terrain, down, hit, mouse, st, steps, hint, setPlayers, Q, renderer, next, hooks, elegir, verMapa, progreso, leccion, scene, sortear };
+window.__juego = { tick, render, players, machines, byId, obra, ents, terrain, down, hit, mouse, st, steps, hint, setPlayers, Q, renderer, next, hooks, elegir, verMapa, progreso, leccion, scene, sortear, rotos, G, arreglar };

@@ -1,7 +1,7 @@
 // Robot de prueba (para la consola del navegador): maneja con las mismas teclas que un jugador.
 window.bot=(()=>{const J=__juego,p=J.players[0];
 const run=(s,f)=>{for(let i=0;i<s*60;i++){J.st.paused=false;p.keysAim=true;f&&f(i);J.tick(1/60);if(i%30==0)for(const e of J.ents)if(!isFinite(e.body.position.x))throw 'NaN '+e.kind}};
-const aim=(x,z)=>{const b=p.m.body.position;p.off={x:x-b.x,z:z-b.z}};
+const aim=(x,z)=>{p.quieto=false;const b=p.m.body.position;p.off={x:x-b.x,z:z-b.z}};
 const click=()=>J.hit.add('KeyP');
 const wr=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const goTo=(x,z,max=25,rev=false,tol=1.5)=>{const m=p.m;let t=0;const D=['KeyW','KeyS','KeyA','KeyD'];while(t<max&&p.m===m){const b=m.body.position,dx=x-b.x,dz=z-b.z;if(Math.hypot(dx,dz)<tol)break;const f=m.body.quaternion.vmult({x:0,y:0,z:1});let e=wr(Math.atan2(dx,dz)-Math.atan2(f.x,f.z));if(rev)e=wr(e+Math.PI);

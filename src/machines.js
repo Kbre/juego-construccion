@@ -89,6 +89,7 @@ export const byId = Object.fromEntries(machines.map((m) => [m.id, m]));
 DEF.forEach((d, i) => { machines[i].tracked = d.tank === true; });
 
 export function sendHome(m) {
+  hooks.sana && hooks.sana(m);
   if (m.fixed) return raise(m);
   const b = m.body;
   machines.forEach((c) => { if (c.cargo === m) release(c, true); });
@@ -104,7 +105,7 @@ export function straighten(m) {
   b.position.y += 1.8; b.quaternion.setFromEuler(0, y, 0); b.velocity.setZero(); b.angularVelocity.setZero(); b.wakeUp(); audio.jump();
 }
 export function jump(m) {
-  if (m.fixed || !(m.ground || m.bodyGround)) return;
+  if (m.fixed || m.rota || !(m.ground || m.bodyGround)) return;
   m.body.wakeUp(); m.body.velocity.y = 10.5; audio.jump();
   puff(m.body.position.x, m.body.position.y - 0.5, m.body.position.z, 14, '#e6cfa8', { speed: 4, size: 0.3, spread: 3 });
 }
@@ -298,7 +299,7 @@ function bump(m, hit, speed) {
 /* ---------- Manejo ---------- */
 const up = new C.Vec3(), f = new C.Vec3(), s = new C.Vec3(), nn = new C.Vec3(), ax = new C.Vec3();
 function drive(m) {
-  if (m.fixed) return;
+  if (m.fixed || m.tween) return;
   const b = m.body, { t, s: st, turbo } = m.input;
   if (t || st) b.wakeUp();
   if (b.sleepState === C.Body.SLEEPING) { m.v = 0; return; }
@@ -309,7 +310,7 @@ function drive(m) {
   if (Math.abs(peso - b.mass) > 60) { b.mass = peso; b.updateMassProperties(); }
   const carga = m.mass / b.mass;
   // Ayuda para no volcar por accidente: la endereza suavemente según la pendiente del piso
-  if (up.y > 0.15 && !m.carrier && (m.ground || m.bodyGround)) {
+  if (up.y > 0.15 && !m.rota && !m.carrier && (m.ground || m.bodyGround)) {
     terrain.topNormal(b.position.x, b.position.z, b.position.y - 0.5, nn); up.cross(nn, ax);
     b.angularVelocity.addScaledVector(14 * DT * (m.volc ? 0 : 1 - clamp((m.riesgo || 0) * 1.6 - 0.6, 0, 1)), ax, b.angularVelocity);
     const sp = b.angularVelocity.dot(up); up.scale(sp, ax); b.angularVelocity.vsub(ax, nn);
@@ -492,7 +493,7 @@ function ropeForce(m) {
 const tl = new C.Vec3();
 function overBed(x, z) {
   const t = byId.volcador, b = t.body;
-  if (b.quaternion.vmult(C.Vec3.UNIT_Y).y < 0.8 || t.bed > 0.25) return false;
+  if (b.quaternion.vmult(C.Vec3.UNIT_Y).y < 0.8 || t.bed > 0.25 || t.rota) return false;
   b.pointToLocalFrame(new C.Vec3(x, b.position.y + 1, z), tl);
   return Math.abs(tl.x) < 2.2 && tl.z > -4 && tl.z < 2;
 }
@@ -645,13 +646,14 @@ export function preStep() {
     if (k) { p.copy(l.to); l.b.velocity.setZero(); } else l.to.vsub(p, l.b.velocity), l.b.velocity.scale(1 / DT, l.b.velocity);
     const v = l.b.velocity.length(); if (v > 14) l.b.velocity.scale(14 / v, l.b.velocity);
     l.b.quaternion.copy(l.q); l.b.aabbNeedsUpdate = true;
-    l.b.collisionFilterMask = m.cargo || m.fold > 0.05 || m.volc ? 0 : ~SIN; // con carga, que no se enganche con lo que cuelga
+    l.b.collisionFilterMask = m.cargo || m.rota || m.fold > 0.05 || m.volc ? 0 : ~SIN; // con carga, que no se enganche con lo que cuelga
   }
-  const e = byId.excavadora, a = e.arm, t = e.tool;
+  const e = byId.excavadora, a = e.arm, t = e.tool; a.collisionFilterMask = e.rota ? 0 : ~SIN;
   a.velocity.set(clamp((t.x - a.position.x) / DT, -14, 14), clamp((t.y - 0.4 - a.position.y) / DT, -14, 14), clamp((t.z - a.position.z) / DT, -14, 14));
 }
 export function updateMachine(m, player, dt) {
-  const inp = player && player.inp, aim = player && player.aim, say = (t) => player && player.say(t);
+  const inp = player && player.inp, aim = player && !(player.quieto && (m.crane || m.limbs)) ? player.aim : null, say = (t) => player && player.say(t);
+  if (m.rota) { m.input.t = m.input.s = 0; m.seg = null; if (m.punta) m.punta.p.set(0, 20, 0); m.angV = 0; if (inp && inp.click) { audio.bad(); say('Está rota: primero hay que repararla'); } return; }
   m.input.t = inp ? inp.t : 0; m.input.s = inp ? inp.s : 0; m.input.turbo = inp && inp.turbo;
   m.spin += m.v * dt;
   const p = m.mdl;
@@ -680,6 +682,6 @@ export function updateMachine(m, player, dt) {
   if (m.v < -1 && !m.fixed && inp) { m.beepT = (m.beepT || 0) - dt; if (m.beepT <= 0) { m.beepT = 0.7; audio.beep(); } }
 }
 export function stepTools() { // por paso fijo: así la pala trabaja igual a cualquier velocidad de cuadro
-  const d = byId.topadora; doze(d, { click: d.pend }); d.pend = false;
-  rollFlat(byId.aplanadora);
+  const d = byId.topadora; if (!d.rota) doze(d, { click: d.pend }); d.pend = false;
+  if (!byId.aplanadora.rota) rollFlat(byId.aplanadora);
 }

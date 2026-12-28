@@ -8,7 +8,7 @@ export const DT = 1 / 60;
 export const scene = new THREE.Scene();
 export const terrain = new Terrain();
 export const ents = [];
-export const G = { time: 0, gravity: -20, breakQueue: [], uproot: [], kicks: [], shakes: [] };
+export const G = { time: 0, gravity: -20, breakQueue: [], uproot: [], kicks: [], shakes: [], golpes: [] };
 scene.add(terrain.mesh);
 
 export const world = new C.World({ gravity: new C.Vec3(0, G.gravity, 0) });
@@ -77,6 +77,11 @@ export function addEntity(o) {
       impact(l, v, l.body.position, me && mo ? (me * mo) / (me + mo) : me + mo);
       if (l.body.mass && l.mass < 200 && h.mass > 5 * l.mass && !h.gentle && v > 4 && !l.carrier && !l.kick) { l.kick = true; G.kicks.push([l, h.body.velocity.clone()]); }
     }
+    // Golpe que siente e: cuánto le cambia la velocidad, según lo que pesa cada uno (ver danio.js)
+    if (e.vida > 0 && !(o && o.gentle)) {
+      if (!o) { if (ev.body.armOf && ev.body.armOf !== e) G.golpes.push([e, v * 0.7]); }
+      else { const p = o.body.position, A = o.body.velocity, B = b.velocity, dx = b.position.x - p.x, dz = b.position.z - p.z, c = o.body.mass ? ((A.x - B.x) * dx + (A.z - B.z) * dz) / (Math.hypot(dx, dz) || 1) : 0; G.golpes.push([e, Math.max(v, c) * (o.body.mass ? (o.body.mass * (o.smash || 1)) / (o.body.mass * (o.smash || 1) + e.mass) : 0.6)]); }
+    }
     if (o && (e.onHit || e.root)) {
       // El motor avisa un solo punto de contacto por choque: vale también la velocidad con que se acercaba
       const p = o.body.position, w = o.body.velocity, dx = b.position.x - p.x, dz = b.position.z - p.z, c = Math.max(v, (w.x * dx + w.z * dz) / (Math.hypot(dx, dz) || 1));
@@ -144,7 +149,7 @@ function terrainForces(e) {
     terrain.topNormal(x, z, y, n);
     b.angularVelocity.cross(rel, vel); vel.vadd(b.velocity, vel);
     const vn = vel.dot(n);
-    if (vn < -4.5) impact(e, -vn, { x, y: y + 0.5, z });
+    if (vn < -4.5) { impact(e, -vn, { x, y: y + 0.5, z }); if (e.vida > 0 && vn < -9) G.golpes.push([e, Math.min(-vn, -b.velocity.dot(n)), true]); } // cuenta cómo cae el cuerpo entero, no una punta que gira
     if (e.noBounce && vn > 0.8) continue; // ya está saliendo: no lo empuja más, así no rebota
     const one = pts.length === 1 ? 3 : 1;
     const N = Math.max(0, Math.min(m * 220, m * one * (c.s ?? 1) * (K * Math.min(pen, 0.7) - D * vn)));
@@ -185,7 +190,8 @@ export function stepWorld(pre) {
   }
   for (const [e, v] of G.kicks.splice(0)) { // lo liviano sale volando
     e.kick = false; if (e.gone || e.carrier) continue;
-    const s = Math.hypot(v.x, v.z), b = e.body, R = () => Math.random() - 0.5;
+    const s = Math.hypot(v.x, v.z); if (s < 2) continue; // chocó contra algo quieto: rebota solo
+    const b = e.body, R = () => Math.random() - 0.5;
     b.wakeUp(); b.velocity.set(v.x * 1.35 + R() * s * 0.3, s * 0.35 + 1, v.z * 1.35 + R() * s * 0.3); b.angularVelocity.set(R() * 12, R() * 8, R() * 12);
   }
   for (const e of ents) if (e.noBounce && !e.carrier && e.body.velocity.y > 0.4) e.body.velocity.y = 0.4;
