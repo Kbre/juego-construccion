@@ -127,19 +127,19 @@ export function dozer() {
 
 /* ---------- Camiones ---------- */
 const TW = [[1.25, 2.1], [-1.25, 2.1], [1.25, -1], [-1.25, -1], [1.25, -2.5], [-1.25, -2.5]];
-function truck(root, c, r, roof, limpio) { // limpio: espejos de frente, sin escalones ni guardabarros traseros; chasis, cabina atrás y trompa adelante
+function truck(root, c, r, roof, chapas) { // chapas: guardabarros colgantes atrás; chasis, cabina atrás y trompa adelante
   return [b0(0.24, 0.32, 6.5, DARK, [0.5, 1, -0.15]), b0(0.24, 0.32, 6.5, DARK, [-0.5, 1, -0.15]), ...[-2.8, -1.7, -0.4, 0.9].map((z) => b0(1, 0.2, 0.2, GREY, [0, 1, z])), ...[2.1, -1, -2.5].map((z) => cyl(0.12, 0.12, 2.2, GREY, [0, r, z], Z, 8)), cyl(0.12, 0.12, 3, GREY, [0, 0.9, -0.3], X, 8),
     ...cabina(root, c, { y: 1.12, z: 1.92, w: 2.3, lo: 0.85, h: 1.85, d: 1.24, rake: 0.3, light: roof, beacon: roof }),
     // trompa
     prof([[2.45, 0.95], [3.42, 0.95], [3.46, 1.72], [3.3, 1.86], [2.45, 2.02]], 1.7, c), b0(1.5, 0.82, 0.08, METAL, [0, 1.33, 3.45]), b0(1.36, 0.7, 0.1, DARK, [0, 1.33, 3.455]), ...[-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5].map((i) => b0(0.05, 0.7, 0.05, METAL, [i * 0.12, 1.33, 3.5])), b0(1.76, 0.04, 0.9, DARK, [0, 1.1, 2.98]),
     box(2.7, 0.36, 0.32, METAL, [0, 0.72, 3.5], undefined, 0.08), b0(0.62, 0.17, 0.04, '#ffffff', [0, 0.72, 3.67]),
     ...[-1, 1].flatMap((s) => [arcBand(r + 0.24, 0.12, Math.PI - 0.12, 0.07, 0.66, c, [s * 1.24, r, 2.1]), b0(0.34, 0.3, 0.1, DARK, [s * 1.08, 1.12, 3.42]), cyl(0.12, 0.12, 0.1, LIGHT, [s * 1.08, 1.12, 3.46], X, 12), b0(0.12, 0.1, 0.06, '#ff8a1f', [s * 1.32, 1.12, 3.42]),
-      bar([s * 1.15, 2.5, 2.35], [s * 1.5, 2.5, 2.5], 0.04, DARK), ...(limpio ? [b0(0.24, 0.52, 0.1, DARK, [s * 1.6, 2.4, 2.5])] : [b0(0.1, 0.52, 0.24, DARK, [s * 1.52, 2.4, 2.5]), ...steps3(s * 1.2, 0.6, 1.12, 0, 2, 0.34, 0.4), b0(0.6, 0.5, 0.05, DARK, [s * 1.25, 0.8, -3.42])]), b0(0.26, 0.14, 0.08, '#e8453c', [s * 0.8, 1.02, -3.44]), cyl(0.08, 0.08, 1.5, METAL, [s * 1.27, 2.2, 1.5], undefined, 10), cyl(0.12, 0.12, 0.8, STEEL, [s * 1.27, 2.0, 1.5], undefined, 10)]),
+      bar([s * 1.15, 2.5, 2.35], [s * 1.5, 2.5, 2.5], 0.04, DARK), b0(0.24, 0.52, 0.1, DARK, [s * 1.6, 2.4, 2.5]), ...(chapas ? [b0(0.6, 0.5, 0.05, DARK, [s * 1.25, 0.8, -3.42])] : []), b0(0.26, 0.14, 0.08, '#e8453c', [s * 0.8, 1.02, -3.44]), cyl(0.08, 0.08, 1.5, METAL, [s * 1.27, 2.2, 1.5], undefined, 10), cyl(0.12, 0.12, 0.8, STEEL, [s * 1.27, 2.0, 1.5], undefined, 10)]),
     cyl(0.33, 0.33, 0.95, METAL, [1.12, 0.92, 0.35], X, 14), b0(0.5, 0.46, 0.8, DARK, [-1.12, 0.95, 0.35])];
 }
 export function dumper() {
   const root = new THREE.Group(), c = '#2f9be8', y = '#ffc928', y2 = '#e0a90f', H = [];
-  const w = wheels(root, 0.66, 0.6, TW); part(truck(root, c, 0.66, false, true), root);
+  const w = wheels(root, 0.66, 0.6, TW); part(truck(root, c, 0.66, false, false), root);
   // El frente termina antes de la cabina y la visera pasa por encima, sin tocarla
   const top = [[-0.5, 0.95], [0.6, 1.2], [3.5, 1.42], [3.98, 1.72]], S = [[3.7, 0], [0.8, 0], [-0.45, 0.42], ...top];
   const yt = (z) => { for (let i = 0; i < 3; i++) if (z <= top[i + 1][0]) return top[i][1] + ((z - top[i][0]) / (top[i + 1][0] - top[i][0])) * (top[i + 1][1] - top[i][1]); return 1.7; };
@@ -156,7 +156,7 @@ export function mixer() {
   const w = wheels(root, 0.75, 0.6, TW), hop = [];
   const U = (R, t) => { const o = [], i = []; for (let k = 0; k <= 12; k++) { const a = Math.PI + (k / 12) * Math.PI; o.push([Math.cos(a) * R, Math.sin(a) * R]); i.unshift([Math.cos(a) * (R - t), Math.sin(a) * (R - t)]); } return [...o, ...i]; };
   hop.push(cyl(0.68, 0.3, 0.62, c, [0, 4.12, -3.0], undefined, 16), cyl(0.58, 0.58, 0.02, DARK, [0, 4.44, -3.0], undefined, 16));
-  part([...truck(root, c, 0.75, true), ...hop, prof([[0.75, 1.15], [1.05, 1.15], [1.05, 2.1], [0.85, 2.3]], 1.5, GREY), cyl(0.3, 0.3, 1.9, W, [0, 1.42, 0.62], Z, 14),
+  part([...truck(root, c, 0.75, true, true), ...hop, prof([[0.75, 1.15], [1.05, 1.15], [1.05, 2.1], [0.85, 2.3]], 1.5, GREY), cyl(0.3, 0.3, 1.9, W, [0, 1.42, 0.62], Z, 14),
     ...[-1, 1].flatMap((s) => [bar([s * 0.8, 1.1, -2.6], [s * 0.78, 3.0, -2.62], 0.16, GREY), bar([s * 0.8, 1.1, -3.25], [s * 0.76, 3.9, -3.2], 0.14, GREY), bar([s * 0.76, 3.9, -3.2], [s * 0.55, 4.2, -3.05], 0.12, GREY), arcBand(1.02, 0.25, Math.PI - 0.9, 0.06, 0.64, c, [s * 1.25, 0.75, -1]), arcBand(1.02, 0.9, Math.PI - 0.2, 0.06, 0.64, c, [s * 1.25, 0.75, -2.5])]), b0(1.6, 0.2, 0.3, GREY, [0, 2.0, -2.62]),
     bar([1.2, 1.2, -3.25], [1.0, 3.9, -3.1], 0.07, METAL), bar([0.85, 1.2, -3.3], [0.7, 3.9, -3.1], 0.07, METAL), ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => b0(0.34, 0.05, 0.05, METAL, [1.0 - i * 0.02, 1.45 + i * 0.3, -3.26 + i * 0.018])), ...stripes(2.2, 0.72, -3.48, 8)], root);
   const tilt = new THREE.Group(); tilt.position.set(0, 2.66, -0.85); tilt.rotation.x = 0.25; root.add(tilt);
