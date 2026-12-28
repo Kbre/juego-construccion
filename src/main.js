@@ -106,7 +106,7 @@ addEventListener('keydown', (e) => {
     const t = performance.now(); if (IMPULSO.has(e.code)) { if (t - (toques[e.code] || -1e4) < 320) lanzado.add(e.code); toques[e.code] = t; }
   }
 });
-addEventListener('keyup', (e) => { down.delete(e.code); lanzado.delete(e.code); });
+addEventListener('keyup', (e) => { if (e.key === 'Shift' && !e.shiftKey) { down.delete('ShiftLeft'); down.delete('ShiftRight'); } down.delete(e.code); lanzado.delete(e.code); });
 const clearInput = () => { down.clear(); lanzado.clear(); hit.clear(); mouse.l = mouse.r = mouse.click = false; };
 addEventListener('blur', clearInput);
 document.addEventListener('visibilitychange', () => { if (document.hidden && st.started && !st.paused) pause(true); });
@@ -145,7 +145,10 @@ function readInput(dt) {
   I.lift = ax('KeyR', 'KeyF');
   if (mouse.wheel) { if (a.m.crane || a.m.id === 'excavadora') a.wl = clamp((a.wl || 0) + mouse.wheel * 0.09, -0.4, 0.4); else a.zoom = clamp(a.zoom * (1 - mouse.wheel * 0.08), 0.6, 1.9); }
   if (a.wl) { I.lift += Math.sign(a.wl) * 1.4; a.wl = Math.abs(a.wl) <= dt ? 0 : a.wl - Math.sign(a.wl) * dt; }
-  I.hold = mouse.l || (solo && down.has('KeyP')); I.click = mouse.click || (solo && hits('KeyP')); I.turbo = any('Space', 'ShiftLeft') || lanzado.has('KeyW') || lanzado.has('KeyS') || (solo && (lanzado.has('ArrowUp') || lanzado.has('ArrowDown') || down.has('ShiftRight'))) || (solo && down.has('Enter'));
+  I.hold = mouse.l || (solo && down.has('KeyP')); I.click = mouse.click || (solo && hits('KeyP')); 
+  // Turbo de las flechas: Shift derecho. Espacio queda solo para WASD: muchos teclados no leen Espacio + ↑ + ←
+  const turboF = any('ShiftRight', 'Enter') || lanzado.has('ArrowUp') || lanzado.has('ArrowDown'), flechas = any('ArrowUp', 'ArrowDown') && !any('KeyW', 'KeyS');
+  I.turbo = (!(solo && flechas) && any('Space', 'ShiftLeft')) || lanzado.has('KeyW') || lanzado.has('KeyS') || (solo && turboF);
   const cy = ax('KeyQ', 'KeyE'); if (cy) { a.yaw += cy * 1.9 * dt; a.manual = 3; congelar(a); }
   if (I.click) a.quieto = false;
   if (solo) two(a, I);
@@ -159,7 +162,7 @@ function readInput(dt) {
   if (hits('KeyG')) moon();
   if (!solo) {
     const J = b.inp;
-    J.t = ax('ArrowUp', 'ArrowDown'); J.s = ax('ArrowLeft', 'ArrowRight'); J.lift = 0; J.hold = down.has('KeyP'); J.click = hits('KeyP'); J.turbo = down.has('Enter') || down.has('ShiftRight') || lanzado.has('ArrowUp') || lanzado.has('ArrowDown');
+    J.t = ax('ArrowUp', 'ArrowDown'); J.s = ax('ArrowLeft', 'ArrowRight'); J.lift = 0; J.hold = down.has('KeyP'); J.click = hits('KeyP'); J.turbo = turboF;
     two(b, J);
     if (hits('KeyM')) cycle(b);
     if (hits('KeyN')) audio.horn();

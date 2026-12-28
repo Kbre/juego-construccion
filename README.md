@@ -33,9 +33,11 @@ Lo que se termina queda en la ciudad.
 | Apuntar / usar | Mouse / clic | I J K L / P |
 | Subir y bajar | Rueda o R F | U O |
 | Cambiar de máquina | 1 a 7 o Tab | M |
-| Turbo, salto, bocina, enderezar o reparar | Espacio (o Shift, o dos toques a W), X, H, T | Enter (o Shift derecho, o dos toques a ↑), punto, N, B |
+| Turbo, salto, bocina, enderezar o reparar | Espacio (o Shift, o dos toques a W), X, H, T | Shift derecho (o Enter, o dos toques a ↑), punto, N, B |
 | Cámara | Clic derecho, Q E, C (zoom) | sigue sola |
 | Mirar el objetivo | V | coma |
+
+Jugando de a uno funcionan las dos columnas.
 
 La grúa torre aguanta los golpes comunes. Con varios choques a turbo se cae y se desarma. Se vuelve a armar con T estando en ella, o con "Ordenar las máquinas" en el menú.
 
