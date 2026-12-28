@@ -47,4 +47,4 @@ G: gravedad lunar. Esc: menú (sumar jugador, sonido, gráficos).
 
 **Choques:** el brazo de la excavadora tiene fuerza limitada: puede correr a otra máquina de a poco, no lanzarla. Los camiones cargados pesan más y tardan más en arrancar. cada cosa responde según su peso. Los conos y pinos salen volando, un auto frena bastante y un árbol te para en seco. Los árboles se arrancan con un golpe a turbo, con varios golpes fuertes o con una grúa.
 
-Los modelos de las máquinas están en `src/maquinas.js`.
+Los modelos de las máquinas están en `src/maquinas.js`. El paisaje del horizonte, que sale al azar en cada misión, está en `src/horizonte.js`.

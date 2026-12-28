@@ -226,6 +226,7 @@ export function startObra(n) {
   }
   if (d.escuela) { L0 = lecciones({ obra, toast: (t) => toastAll(t), item, abrirPiso, bloqueLleno }); L0[0].ini(); }
   progreso.ult = n; guardar();
+  hooks.paisaje && hooks.paisaje();
   hooks.leccion && hooks.leccion();
 }
 function item(k, x, z, yaw = 0) { const e = hooks.prop(k, x, z, yaw); obra.items.push(e); return e; }

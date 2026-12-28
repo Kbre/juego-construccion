@@ -4,13 +4,14 @@ import { machines, byId, updateMachine, preStep, stepTools, heading, straighten,
 import { obra, startObra, jugarObra, leccion, progreso, ULTIMA, loadCity, buildScenery, updateMissions, steps, hint, setToast, OBRAS } from './missions.js';
 import { audio } from './audio.js';
 import { updateHyd } from './models.js';
+import { sortear, moverNubes } from './horizonte.js';
 
 const $ = (q) => document.querySelector(q), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 document.body.prepend(renderer.domElement);
 const cv = renderer.domElement;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-scene.background = new THREE.Color('#9fdcf5'); scene.fog = new THREE.Fog('#9fdcf5', 75, 170);
+scene.background = new THREE.Color('#9fdcf5'); scene.fog = new THREE.Fog('#d3ecdf', 100, 360);
 scene.add(new THREE.HemisphereLight('#ffffff', '#b9a07a', 1.9));
 const sun = new THREE.DirectionalLight('#fff3da', 2.3);
 sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05;
@@ -32,7 +33,7 @@ function resize() { vw = innerWidth || 1280; vh = innerHeight || 720; renderer.s
 const st = { started: false, paused: true, n: 1, moon: false };
 class Player {
   constructor(i) {
-    this.i = i; this.cam = new THREE.PerspectiveCamera(50, 1, 0.3, 260); this.yaw = 0; this.pitch = 0.55; this.zoom = 1; this.manual = 0;
+    this.i = i; this.cam = new THREE.PerspectiveCamera(50, 1, 0.3, 380); this.yaw = 0; this.pitch = 0.55; this.zoom = 1; this.manual = 0;
     this.focus = new THREE.Vector3(); this.aim = { x: 0, y: 0, z: 0, ent: null }; this.off = { x: 0, z: 6 }; this.keysAim = i === 1;
     this.inp = { t: 0, s: 0, lift: 0, hold: false, click: false, turbo: false };
     this.el = $('.p' + (i + 1)); this.hintEl = this.el.querySelector('.hint'); this.toastEl = this.el.querySelector('.toast'); this.info = this.el.querySelector('.info'); this.guia = this.el.querySelector('.guia');
@@ -305,7 +306,7 @@ function guia(p) { // flecha en el borde de la pantalla cuando el objetivo no se
 }
 let acc = 0, time = 0;
 function tick(dt) {
-  time += dt;
+  time += dt; moverNubes(time);
   if (!st.paused) {
     readInput(dt);
     for (const p of active()) { updateCam(p, dt); updateAim(p); }
@@ -323,7 +324,7 @@ function tick(dt) {
   if (arrow.base) { arrow.position.set(arrow.base.x, arrow.base.y + 0.6 + Math.sin(time * 5) * 0.35, arrow.base.z); arrow.rotation.y = time * 2; }
   terrain.flush();
 }
-const intro = new THREE.PerspectiveCamera(50, 1, 0.3, 260);
+const intro = new THREE.PerspectiveCamera(50, 1, 0.3, 380);
 function render() {
   if (!st.started) {
     const a = time * 0.12 + 0.7; intro.aspect = vw / vh; intro.updateProjectionMatrix(); intro.position.set(Math.sin(a) * 42, 21, Math.cos(a) * 42); intro.lookAt(2, 4, -2);
@@ -354,10 +355,11 @@ function loop(t) {
 makeThumbs();
 bar.innerHTML = machines.map((m, i) => `<button title="${m.name}" aria-label="${m.name}"><img src="${thumbs[i]}" alt=""><b>${m.num}</b></button>`).join('');
 machines.forEach((m, i) => { bar.children[i].onclick = (e) => { e.currentTarget.blur(); players[0].take(m); }; });
+hooks.paisaje = () => sortear(scene);
 buildScenery(); loadCity(); startObra(Math.min(progreso.ult, progreso.max));
 if (!players[0].m) players[0].take(byId.excavadora, true);
 $('#ui').style.visibility = 'hidden'; players[1].ring.visible = false;
 machines.forEach((m) => updateMachine(m, null, 0.016)); syncMeshes(0);
 applyQ(); addEventListener('resize', resize);
 requestAnimationFrame(loop);
-window.__juego = { tick, render, players, machines, byId, obra, ents, terrain, down, hit, mouse, st, steps, hint, setPlayers, Q, renderer, next, hooks, elegir, verMapa, progreso, leccion, scene };
+window.__juego = { tick, render, players, machines, byId, obra, ents, terrain, down, hit, mouse, st, steps, hint, setPlayers, Q, renderer, next, hooks, elegir, verMapa, progreso, leccion, scene, sortear };
