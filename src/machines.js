@@ -320,7 +320,9 @@ function drive(m) {
   b.velocity.addScaledVector(clamp(-m.slip, -grip, grip) * k, s, b.velocity);
   let turn = clamp(v / 3.5, -1, 1);
   if (t && Math.abs(turn) < 0.4) turn = 0.4 * t; // trabado contra algo: igual puede girar
-  const want = st * m.turn * (m.tracked ? 1 : turn), wy = b.angularVelocity.dot(up);
+  // Con orugas gira en el lugar; marcha atrás dobla como un auto: la cola va hacia el lado de la tecla
+  const atras = t < 0 ? v < 0.5 : !t && v < -0.5;
+  const want = st * m.turn * (m.tracked ? (atras ? -1 : 1) : turn), wy = b.angularVelocity.dot(up);
   b.angularVelocity.addScaledVector(clamp(want - wy, -7 * DT, 7 * DT) * k, up, b.angularVelocity);
   m.yawRate = wy;
 }

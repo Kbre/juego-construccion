@@ -5,7 +5,7 @@ const aim=(x,z)=>{const b=p.m.body.position;p.off={x:x-b.x,z:z-b.z}};
 const click=()=>J.hit.add('KeyP');
 const wr=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const goTo=(x,z,max=25,rev=false,tol=1.5)=>{const m=p.m;let t=0;const D=['KeyW','KeyS','KeyA','KeyD'];while(t<max&&p.m===m){const b=m.body.position,dx=x-b.x,dz=z-b.z;if(Math.hypot(dx,dz)<tol)break;const f=m.body.quaternion.vmult({x:0,y:0,z:1});let e=wr(Math.atan2(dx,dz)-Math.atan2(f.x,f.z));if(rev)e=wr(e+Math.PI);
-D.forEach(k=>J.down.delete(k));J.down.add(rev?'KeyS':'KeyW');if(Math.abs(e)>.6&&(m.tracked||Math.abs(m.v)>4))J.down.delete(rev?'KeyS':'KeyW');if(Math.abs(e)>.06)J.down.add((e>0)!==(rev&&!m.tracked)?'KeyA':'KeyD');run(1/20);t+=.05}
+D.forEach(k=>J.down.delete(k));J.down.add(rev?'KeyS':'KeyW');if(Math.abs(e)>.6&&(m.tracked||Math.abs(m.v)>4))J.down.delete(rev?'KeyS':'KeyW');if(Math.abs(e)>.06)J.down.add((e>0)!==rev?'KeyA':'KeyD');run(1/20);t+=.05}
 D.forEach(k=>J.down.delete(k));run(.4);return +t.toFixed(1)};
 const take=i=>p.take(J.machines[i-1]);
 const level=()=>{take(2);const d=J.byId.topadora;let T=0,flip=0;for(let r=0;r<3;r++)for(const [i,x] of [-3.5,0,-6.5,3.5,6.5,-3.5,1.5,-1.5,5,-5,0,3].entries()){if(J.obra.siteReady)return[+T.toFixed(0),flip];if(d.blade){click();run(.2)}T+=goTo(x,i%2?-10.5:13,18,false,1.6)+.4;click();run(.2);T+=goTo(x,i%2?12:-9,15,false,1.8)+.6;if(d.body.quaternion.vmult({x:0,y:1,z:0}).y<.5)flip++}return['NO',J.terrain.levelProgress(),flip]};
