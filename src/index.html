@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>¡Manos a la obra!</title>
+<style>
+:root{--y:#ffc61a;--k:#22262b;--w:#fff;--p1:#ffc61a;--p2:#38d0f2}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:#9fdcf5;font-family:"Trebuchet MS","Segoe UI",sans-serif;color:var(--k);user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+button:focus-visible{outline:4px solid #2f9be8;outline-offset:2px}
+.card{background:var(--w);border-radius:14px;box-shadow:0 4px 0 rgba(34,38,43,.28)}
+#mis{position:fixed;left:14px;top:14px;width:268px;padding:12px 14px}
+#mis h2{font-size:19px;font-weight:900;margin-bottom:8px}
+#mis ol{list-style:none;padding:0;display:grid;gap:7px}
+#mis li{font-size:14px;font-weight:700;opacity:.6}#mis li.now{opacity:1}#mis li.ok{opacity:1;color:#1d8a47}
+#mis .r{display:flex;justify-content:space-between;gap:8px}
+#mis .b{height:8px;border-radius:9px;background:#e3e7ea;margin-top:3px;overflow:hidden}#mis .b i{display:block;height:100%;background:var(--y);width:0}
+#mis li.ok .b i{background:#35b56a}#mis li:not(.now) .b{display:none}
+#next{display:none;width:100%;margin-top:10px;padding:10px;border-radius:10px;background:#35b56a;color:#fff;font-weight:900;font-size:16px}
+#menuB{position:fixed;right:14px;top:14px;padding:10px 16px;font-weight:900;font-size:15px;z-index:3}
+#bar{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);display:flex;gap:6px;padding:7px}
+#bar button{position:relative;width:78px;height:70px;border-radius:10px;background:#eef2f5;overflow:hidden}
+#bar button:hover{background:#dfe7ec}
+#bar img{width:100%;height:100%;object-fit:contain;pointer-events:none}
+#bar b{position:absolute;left:5px;top:3px;font-size:15px}
+#bar .a{box-shadow:inset 0 0 0 4px var(--p1);background:#fff6d6}#bar .c{box-shadow:inset 0 0 0 4px var(--p2);background:#dff7fd}
+.hud{position:fixed;top:0;bottom:0;pointer-events:none}
+.hint{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:var(--k);color:#fff;font-weight:800;font-size:18px;padding:10px 18px;border-radius:12px;text-align:center;max-width:min(440px,46%)}
+.toast{position:absolute;top:27%;left:50%;transform:translateX(-50%) scale(.9);background:var(--y);font-weight:900;font-size:24px;padding:12px 22px;border-radius:14px;opacity:0;transition:.18s;text-align:center;box-shadow:0 4px 0 rgba(34,38,43,.28)}
+.toast.on{opacity:1;transform:translateX(-50%) scale(1)}
+.info{position:absolute;right:14px;bottom:100px;width:250px;padding:12px 14px;font-size:14px;line-height:1.5;border-top:6px solid var(--p1)}
+.p2 .info{border-color:var(--p2)}.info h3{font-size:18px;font-weight:900}
+.g{height:14px;border-radius:9px;background:#e3e7ea;overflow:hidden;margin:6px 0}.g i{display:block;height:100%;background:#8f5f38}
+kbd{font:inherit;font-weight:900;background:#e3e7ea;border-radius:5px;padding:0 6px}
+.split #mis{width:244px;padding:10px 12px}.split .hint{top:auto;bottom:96px;font-size:15px;max-width:60%}.split .info{bottom:auto;top:66px;width:216px;font-size:13px}.split .p1 .info{top:14px}
+.split #bar button{width:64px;height:58px}
+#div{display:none;position:fixed;left:50%;top:0;bottom:0;width:6px;margin-left:-3px;background:var(--k)}.split #div{display:block}
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:5;background:rgba(34,38,43,.45);padding:16px;overflow:auto}.ov.on{display:flex}
+.pan{width:min(860px,100%);padding:0 0 24px;overflow:hidden;margin:auto}
+.pan::before{content:"";display:block;height:20px;background:repeating-linear-gradient(-45deg,var(--y) 0 22px,var(--k) 22px 44px)}
+.pan>*{margin-left:28px;margin-right:28px}
+.pan h1{font-size:clamp(34px,6vw,58px);font-weight:900;letter-spacing:-.02em;line-height:1;margin-top:22px;text-wrap:balance}
+.pan p{font-size:17px;margin-top:10px;line-height:1.45;max-width:60ch}
+.row{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}
+.big{padding:15px 24px;border-radius:12px;background:var(--y);font-size:20px;font-weight:900;box-shadow:0 4px 0 #c99400}
+.big:active{transform:translateY(3px);box-shadow:0 1px 0 #c99400}.big.s{background:#e3e7ea;box-shadow:0 4px 0 #b9c2ca;font-size:16px;padding:12px 18px}
+.mapa{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}
+.mi{display:flex;gap:14px;align-items:center;text-align:left;padding:12px 14px;border-radius:12px;background:#fff6d6;border:3px solid var(--y)}
+.mi:not(:disabled):hover{background:#ffefb5}.mi.ok{background:#e6f7ec;border-color:#35b56a}.mi.ok:hover{background:#d3f0dd}
+.mi.no{background:#eef1f3;border-color:#d5dbe0;color:#69737c;cursor:not-allowed}
+.mi .nu{flex:none;width:46px;height:46px;border-radius:50%;background:var(--y);display:grid;place-items:center;font-size:23px;font-weight:900}
+.mi.ok .nu{background:#35b56a;color:#fff}.mi.no .nu{background:#d5dbe0}
+.mi span{display:grid;gap:2px}.mi span b{font-size:19px;font-weight:900}.mi em{font-style:normal;font-size:14px;line-height:1.3}.mi u{text-decoration:none;font-size:13px;font-weight:900}
+.mi.ok u{color:#187a3e}.ca{position:relative;width:18px;height:14px;background:#69737c;border-radius:3px;margin-top:8px}
+.ca::before{content:"";position:absolute;left:3px;top:-9px;width:6px;height:8px;border:3px solid #69737c;border-bottom:0;border-radius:7px 7px 0 0}
+#bar .x{opacity:.35}
+#mis.lar li{font-size:13px}#mis.lar ol{gap:4px}
+.keys{display:grid;grid-template-columns:1fr 1fr;gap:8px 32px;margin-top:18px;font-size:15px;line-height:1.75}
+.keys h3{font-weight:900;font-size:17px}
+@media(max-width:700px){.mapa{grid-template-columns:1fr}.keys{grid-template-columns:1fr}#mis{width:210px}#bar button{width:46px;height:46px}}
+@media(max-width:1000px){body:not(.split) .hint{left:calc(50% + 100px);max-width:40%;font-size:16px}body:not(.split) .toast{left:calc(50% + 100px);font-size:20px}}
+@media(max-height:640px){.info{font-size:12px;bottom:88px}#bar button{height:54px;width:64px}}
+</style></head><body>
+<div id="ui"><div id="div"></div>
+<div class="hud p1"><div class="hint"></div><div class="toast" role="status"></div><div class="info card"></div></div>
+<div class="hud p2"><div class="hint"></div><div class="toast" role="status"></div><div class="info card"></div></div>
+<div id="mis" class="card"><h2></h2><ol></ol><button id="next">Siguiente misión</button></div>
+<button id="menuB" class="card">Menú</button><div id="bar" class="card"></div></div>
+<div id="start" class="ov on"><div class="pan card"><h1>¡Manos a la obra!</h1>
+<p>Nivelá el terreno, llená los bloques de cemento y construí edificios con la grúa. O hacé locuras: levantá la excavadora y soltala desde bien alto.</p>
+<div class="row"><button class="big" data-p="1">1 jugador</button><button class="big" data-p="2">2 jugadores</button></div>
+<div class="keys"><div><h3>Jugador 1</h3><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> manejar<br><b>Mouse</b> apuntar, <b>clic</b> usar la máquina<br><b>Rueda</b> o <kbd>R</kbd> <kbd>F</kbd> subir y bajar<br><b>Clic derecho</b> o <kbd>Q</kbd> <kbd>E</kbd> girar la cámara<br><kbd>1</kbd> a <kbd>7</kbd> cambiar de máquina<br><kbd>Espacio</kbd> turbo, <kbd>X</kbd> saltar, <kbd>H</kbd> bocina, <kbd>T</kbd> enderezar</div>
+<div><h3>Jugador 2</h3><b>Flechas</b> manejar<br><kbd>I</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> apuntar, <kbd>P</kbd> usar la máquina<br><kbd>U</kbd> <kbd>O</kbd> subir y bajar<br><kbd>M</kbd> cambiar de máquina<br><kbd>Enter</kbd> turbo, <kbd>.</kbd> saltar, <kbd>N</kbd> bocina, <kbd>B</kbd> enderezar</div></div></div></div>
+<div id="menu" class="ov"><div class="pan card"><h1>Pausa</h1><div class="row"><button class="big" id="cont">Seguir jugando</button><button class="big" id="mE">Elegir misión</button></div>
+<div class="row"><button class="big s" id="mP"></button><button class="big s" id="mS"></button><button class="big s" id="mL"></button><button class="big s" id="mQ"></button><button class="big s" id="mH">Ordenar las máquinas</button><button class="big s" id="mR">Empezar esta misión de nuevo</button><button class="big s" id="mZ">Borrar el progreso</button></div></div></div>
+<div id="mapa" class="ov"><div class="pan card"><h1>Elegí una misión</h1><div id="lista" class="mapa"></div><div class="row"><button class="big s" id="mV">Atrás</button></div></div></div>
+<div id="win" class="ov"><div class="pan card"><h1>¡Misión cumplida!</h1><p id="winT"></p><div class="row"><button class="big" id="wN">Siguiente misión</button><button class="big s" id="wE">Elegir misión</button><button class="big s" id="wF">Quedarme a jugar</button></div></div></div>
+<script>/*JUEGO*/</script></body></html>

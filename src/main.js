@@ -1,0 +1,347 @@
+import * as THREE from 'three';
+import { scene, terrain, ents, stepWorld, syncMeshes, updateParticles, castAim, G, DT, C } from './world.js';
+import { machines, byId, updateMachine, preStep, stepTools, heading, straighten, jump, sendHome, hooks, TRUCK_CAP, TANK, SCOOP } from './machines.js';
+import { obra, startObra, jugarObra, leccion, progreso, ULTIMA, loadCity, buildScenery, updateMissions, steps, hint, setToast, OBRAS } from './missions.js';
+import { audio } from './audio.js';
+import { updateHyd } from './models.js';
+
+const $ = (q) => document.querySelector(q), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+document.body.prepend(renderer.domElement);
+const cv = renderer.domElement;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+scene.background = new THREE.Color('#9fdcf5'); scene.fog = new THREE.Fog('#9fdcf5', 75, 170);
+scene.add(new THREE.HemisphereLight('#ffffff', '#b9a07a', 1.9));
+const sun = new THREE.DirectionalLight('#fff3da', 2.3);
+sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05;
+Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 10, far: 170 });
+sun.position.set(35, 70, 30); scene.add(sun, sun.target);
+
+/* ---------- Calidad ---------- */
+const Q = { mode: 'auto', lv: 2 };
+function applyQ() {
+  renderer.setPixelRatio(Math.min(devicePixelRatio, [0.8, 1, 1.25][Q.lv]));
+  const sh = Q.lv > 0;
+  if (sun.castShadow !== sh) sun.castShadow = sh;
+  resize();
+}
+let vw = 1, vh = 1;
+function resize() { vw = innerWidth || 1280; vh = innerHeight || 720; renderer.setSize(vw, vh, false); layout(); }
+
+/* ---------- Jugadores ---------- */
+const st = { started: false, paused: true, n: 1, moon: false };
+class Player {
+  constructor(i) {
+    this.i = i; this.cam = new THREE.PerspectiveCamera(50, 1, 0.3, 260); this.yaw = 0; this.pitch = 0.55; this.zoom = 1; this.manual = 0;
+    this.focus = new THREE.Vector3(); this.aim = { x: 0, y: 0, z: 0, ent: null }; this.off = { x: 0, z: 6 }; this.keysAim = i === 1;
+    this.inp = { t: 0, s: 0, lift: 0, hold: false, click: false, turbo: false };
+    this.el = $('.p' + (i + 1)); this.hintEl = this.el.querySelector('.hint'); this.toastEl = this.el.querySelector('.toast'); this.info = this.el.querySelector('.info');
+    const ring = (this.ring = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.1, 6, 28), new THREE.MeshBasicMaterial({ color: i ? '#38d0f2' : '#ffe14d', depthTest: false, transparent: true, opacity: 0.9 })));
+    ring.rotation.x = Math.PI / 2; ring.renderOrder = 9; scene.add(ring);
+  }
+  say(t) { this.toastEl.textContent = t; this.toastEl.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => this.toastEl.classList.remove('on'), 2300); }
+  // En la misión 0 cada uno tiene su máquina asignada y no puede cambiar
+  suya() { const l = leccion(); return !l ? null : st.n === 1 || obra.lec % 2 === this.i ? l.m : l.sig; }
+  take(m, forzar) {
+    if (!m || m === this.m) return;
+    if (!forzar && leccion()) return this.say(this.suya() === this.m && leccion().m === this.m ? 'Primero completá el objetivo con esta máquina' : 'Esperá: te toca cuando termine la lección');
+    if (m.player && m.player !== this) return this.say('¡Esa la está usando el otro jugador!');
+    if (this.m) this.m.player = null;
+    this.m = m; m.player = this; m.body.wakeUp && !m.fixed && m.body.wakeUp();
+    this.yaw = m.fixed ? 2.5 : heading(m.body); this.pitch = m.cam[1]; this.manual = 0; this.snap = true;
+    this.off = m.fixed ? { x: 12, z: 8 } : { x: 0, z: 0 };
+    if (!m.fixed) { const h = heading(m.body), d = m.id === 'cemento' ? -7 : 7; this.off = { x: Math.sin(h) * d, z: Math.cos(h) * d }; }
+    this.infoKey = ''; drawBar();
+  }
+}
+const players = [new Player(0), new Player(1)];
+const active = () => players.slice(0, st.n);
+setToast((t) => active().forEach((p) => p.say(t)));
+function asignar() {
+  if (!leccion()) return drawBar();
+  const quien = active().map((p) => [p, p.suya()]);
+  for (const [p, m] of quien) if (m && p.m && p.m !== m) { p.m.player = null; p.m = null; }
+  for (const [p, m] of quien) if (m) p.take(m, true);
+  for (const p of active()) if (!p.m) p.take(machines.find((m) => !m.player), true);
+  drawBar();
+}
+hooks.leccion = () => { clearInput(); asignar(); }; // suelta las teclas para que la máquina nueva no salga andando
+function setPlayers(n) {
+  st.n = n;
+  if (n === 2 && !players[1].m) players[1].take([byId.volcador, byId.topadora, byId.torre].find((m) => !m.player), true);
+  if (n === 1 && players[1].m) { players[1].m.player = null; players[1].m = null; }
+  asignar();
+  document.body.classList.toggle('split', n === 2); resize(); drawBar();
+}
+function layout() {
+  const w = st.n === 2 ? vw / 2 : vw;
+  players.forEach((p, i) => {
+    p.el.style.display = i < st.n ? 'block' : 'none'; p.el.style.left = i * w + 'px'; p.el.style.width = w + 'px';
+    p.vx = i * w; p.w = w; p.cam.aspect = w / vh; p.cam.fov = st.n === 2 ? 58 : 50; p.cam.updateProjectionMatrix();
+  });
+}
+/* ---------- Entrada ---------- */
+const down = new Set(), hit = new Set();
+const mouse = { x: 0, y: 0, l: false, r: false, wheel: 0, click: false };
+const PREV = new Set(['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Slash', 'Quote', 'Period', 'Enter']);
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.code === 'Escape' && st.started && !e.repeat) return pause(!st.paused);
+  if (st.paused) return;
+  if (PREV.has(e.code)) e.preventDefault();
+  if (!e.repeat) { down.add(e.code); hit.add(e.code); }
+});
+addEventListener('keyup', (e) => down.delete(e.code));
+const clearInput = () => { down.clear(); hit.clear(); mouse.l = mouse.r = mouse.click = false; };
+addEventListener('blur', clearInput);
+document.addEventListener('visibilitychange', () => { if (document.hidden && st.started && !st.paused) pause(true); });
+addEventListener('contextmenu', (e) => e.preventDefault());
+cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); mouse.x = e.clientX; mouse.y = e.clientY; if (e.button === 0) { mouse.l = mouse.click = true; players[0].keysAim = false; } else mouse.r = true; });
+cv.addEventListener('pointerup', (e) => { if (e.button === 0) mouse.l = false; else mouse.r = false; });
+cv.addEventListener('pointermove', (e) => {
+  const p = players[0];
+  if (mouse.r) { p.yaw -= (e.clientX - mouse.x) * 0.006; p.pitch = clamp(p.pitch + (e.clientY - mouse.y) * 0.004, 0.12, 1.4); p.manual = 3; }
+  else if (Math.abs(e.clientX - mouse.x) + Math.abs(e.clientY - mouse.y) > 2) p.keysAim = false;
+  mouse.x = e.clientX; mouse.y = e.clientY;
+});
+cv.addEventListener('wheel', (e) => { e.preventDefault(); mouse.wheel -= Math.sign(e.deltaY); }, { passive: false });
+const ax = (a, b) => (down.has(a) ? 1 : 0) - (down.has(b) ? 1 : 0), any = (...k) => k.some((c) => down.has(c)), hits = (...k) => k.some((c) => hit.has(c));
+function readInput(dt) {
+  const [a, b] = players, solo = st.n === 1, I = a.inp;
+  const two = (p, inp) => {
+    const x = ax('KeyJ', 'KeyL'), z = ax('KeyI', 'KeyK');
+    if (x || z) {
+      if (!p.keysAim) { p.keysAim = true; const o = p.m.body.position; p.off = { x: p.aim.x - o.x, z: p.aim.z - o.z }; }
+      const s = Math.sin(p.yaw), c = Math.cos(p.yaw), v = (p.m.crane ? 13 : 9) * dt;
+      p.off.x += (z * s + x * c) * v; p.off.z += (z * c - x * s) * v;
+      const l = Math.hypot(p.off.x, p.off.z), max = (p.m.maxR || 10) + 1; if (l > max) { p.off.x *= max / l; p.off.z *= max / l; }
+    }
+    inp.lift += ax('KeyU', 'KeyO');
+  };
+  I.t = clamp(ax('KeyW', 'KeyS') + (solo ? ax('ArrowUp', 'ArrowDown') : 0), -1, 1);
+  I.s = clamp(ax('KeyA', 'KeyD') + (solo ? ax('ArrowLeft', 'ArrowRight') : 0), -1, 1);
+  I.lift = ax('KeyR', 'KeyF');
+  if (mouse.wheel) { if (a.m.crane || a.m.id === 'excavadora') a.wl = clamp((a.wl || 0) + mouse.wheel * 0.09, -0.4, 0.4); else a.zoom = clamp(a.zoom * (1 - mouse.wheel * 0.08), 0.6, 1.9); }
+  if (a.wl) { I.lift += Math.sign(a.wl) * 1.4; a.wl = Math.abs(a.wl) <= dt ? 0 : a.wl - Math.sign(a.wl) * dt; }
+  I.hold = mouse.l || (solo && down.has('KeyP')); I.click = mouse.click || (solo && hits('KeyP')); I.turbo = any('Space') || (solo && down.has('Enter'));
+  const cy = ax('KeyQ', 'KeyE'); if (cy) { a.yaw += cy * 1.9 * dt; a.manual = 3; }
+  if (solo) two(a, I);
+  for (let i = 0; i < 7; i++) if (hits('Digit' + (i + 1), 'Numpad' + (i + 1))) a.take(machines[i]);
+  const cycle = (p) => { for (let k = 1; k < 8; k++) { const m = machines[(p.m.num - 1 + k) % 7]; if (!m.player) return p.take(m); } };
+  if (hits('Tab') || (solo && hits('KeyM'))) cycle(a);
+  if (hits('KeyH') || (solo && hits('KeyN'))) audio.horn();
+  if (hits('KeyT') || (solo && hits('KeyB'))) straighten(a.m);
+  if (hits('KeyX') || (solo && hits('Period'))) jump(a.m);
+  if (hits('KeyC')) { a.zoom = a.zoom < 0.9 ? 1 : a.zoom < 1.2 ? 1.5 : 0.65; }
+  if (hits('KeyG')) moon();
+  if (!solo) {
+    const J = b.inp;
+    J.t = ax('ArrowUp', 'ArrowDown'); J.s = ax('ArrowLeft', 'ArrowRight'); J.lift = 0; J.hold = down.has('KeyP'); J.click = hits('KeyP'); J.turbo = down.has('Enter');
+    two(b, J);
+    if (hits('KeyM')) cycle(b);
+    if (hits('KeyN')) audio.horn();
+    if (hits('KeyB')) straighten(b.m);
+    if (hits('Period')) jump(b.m);
+  }
+  hit.clear(); mouse.click = false; mouse.wheel = 0;
+}
+function moon() { st.moon = !st.moon; G.gravity = st.moon ? -4 : -20; ents.forEach((e) => e.mass && e.body.wakeUp()); active().forEach((p) => p.say(st.moon ? '¡Gravedad lunar!' : 'Gravedad normal')); menuText(); }
+
+/* ---------- Cámara y puntería ---------- */
+const v3 = new THREE.Vector3(), dir = new THREE.Vector3(), O = new THREE.Vector3();
+function updateCam(p, dt) {
+  const m = p.m, b = m.body.position;
+  p.manual -= dt;
+  if (!m.fixed && Math.abs(m.v) > 0.7 && p.manual < 0 && m.body.quaternion.vmult(C.Vec3.UNIT_Y).y > 0.4) p.yaw += clamp(wrap(heading(m.body) - p.yaw) * 1.8, -1.6, 1.6) * dt;
+  v3.set(b.x, b.y + 1.5, b.z);
+  if (m.fixed) v3.set(9, 2.5, -4);
+  if (m.crane) v3.lerp(m.hook, m.fixed ? 0.22 : 0.3);
+  if (p.snap) p.focus.copy(v3); else p.focus.lerp(v3, 1 - Math.exp(-9 * dt));
+  p.snap = false;
+  const d = m.cam[0] * p.zoom * (st.n === 2 ? 1.12 : 1), cp = Math.cos(p.pitch);
+  p.cam.position.set(p.focus.x - Math.sin(p.yaw) * cp * d, p.focus.y + Math.sin(p.pitch) * d, p.focus.z - Math.cos(p.yaw) * cp * d);
+  p.cam.position.y = Math.max(p.cam.position.y, terrain.height(p.cam.position.x, p.cam.position.z) + 1);
+  for (const s of G.shakes) p.shake = Math.max(p.shake || 0, s.a * clamp(1.3 - Math.hypot(s.x - p.focus.x, s.z - p.focus.z) / 40, 0, 1));
+  p.shake = (p.shake || 0) * Math.exp(-6 * dt);
+  v3.copy(p.focus); v3.y += Math.sin(time * 61 + p.i) * p.shake; v3.x += Math.sin(time * 47) * p.shake * 0.6;
+  p.cam.lookAt(v3); p.cam.updateMatrixWorld();
+}
+function updateAim(p) {
+  const m = p.m, skip = [m.body];
+  if (m.cargo) skip.push(m.cargo.body);
+  if (p.keysAim) { const b = m.body.position; O.set(b.x + p.off.x, 60, b.z + p.off.z); dir.set(0, -1, 0); if (!m.fixed) skip.push(byId.torre.body); }
+  else {
+    dir.set(((clamp(mouse.x, p.vx, p.vx + p.w) - p.vx) / p.w) * 2 - 1, -(mouse.y / vh) * 2 + 1, 0.5).unproject(p.cam).sub(p.cam.position).normalize(); O.copy(p.cam.position);
+    if (!m.fixed) skip.push(byId.torre.body);
+  }
+  castAim(O, dir, skip, p.aim);
+  p.ring.visible = m.id !== 'topadora' && m.id !== 'volcador' && m.id !== 'aplanadora';
+  const e = p.aim.ent, t = m.id === 'cemento' ? m.target : m.crane && !m.cargo && e && !e.fixed && !e.slot && e.body.type === C.Body.DYNAMIC ? e : null;
+  // Aro verde y grande: desde acá la herramienta funciona sobre ese objeto
+  p.ring.material.color.set(t ? '#3dff7c' : p.i ? '#38d0f2' : '#ffe14d'); p.ring.scale.setScalar(t ? 2.6 : 1);
+  if (t) p.ring.position.set(t.body.position.x, t.body.position.y + t.attachY + 0.2, t.body.position.z);
+  else p.ring.position.set(p.aim.x, p.aim.y + 0.15, p.aim.z);
+}
+
+/* ---------- Interfaz ---------- */
+const arrow = new THREE.Group();
+{ const mt = new THREE.MeshBasicMaterial({ color: '#ff3d7f' }), c = new THREE.Mesh(new THREE.ConeGeometry(0.8, 1.3, 14), mt), s = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1.2, 10), mt); c.rotation.x = Math.PI; s.position.y = 1.2; arrow.add(c, s); scene.add(arrow); }
+const thumbs = [];
+function makeThumbs() {
+  const s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 1.12, 0.1, 200), l = new THREE.DirectionalLight('#fff', 2.5);
+  l.position.set(5, 9, 7); s.add(new THREE.HemisphereLight('#fff', '#aaa', 2), l);
+  renderer.setPixelRatio(1); renderer.setSize(168, 150, false); renderer.setClearColor(0, 0);
+  machines.forEach((m) => {
+    const x = m.model(), g = x.root; s.add(g);
+    if (x.boom && x.stick) { x.boom.rotation.x = -0.75; x.stick.rotation.x = 1.6; x.bucket.rotation.x = 1.2; x.dirt.visible = false; }
+    if (x.heap) x.heap.visible = false;
+    if (x.inner) { x.boom.rotation.x = -0.7; x.extend(9); }
+    if (x.chute) { x.chute.rotation.y = Math.PI; x.chute.scale.z = 2; }
+    if (x.hyd) updateHyd(x);
+    g.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(g), c = bb.getCenter(new THREE.Vector3()), r = bb.getSize(new THREE.Vector3()).length() * (m.fixed ? 0.42 : 0.5);
+    cam.position.set(c.x + r * 2.3, c.y + r * 1.1, c.z + r * 2.3).multiplyScalar(1); cam.lookAt(c);
+    renderer.render(s, cam); thumbs.push(cv.toDataURL()); s.remove(g);
+  });
+}
+const bar = $('#bar');
+function drawBar() {
+  if (!bar.children.length) return;
+  machines.forEach((m, i) => { const b = bar.children[i]; b.className = m.player ? (m.player.i ? 'c' : 'a') : leccion() ? 'x' : ''; });
+}
+const HTMLK = (k) => `<kbd>${k}</kbd>`;
+let uiT = 0;
+function updateUI(dt) {
+  if ((uiT -= dt) > 0) return;
+  uiT = 0.15;
+  const S = steps(), cur = S.findIndex((s) => s.p < 1), ol = $('#mis ol');
+  $('#mis h2').textContent = `Misión ${obra.n}: ${obra.def.name}`;
+  if (ol.children.length !== S.length) ol.innerHTML = S.map(() => '<li><div class="r"><span></span><span></span></div><div class="b"><i></i></div></li>').join('');
+  S.forEach((s, i) => { const li = ol.children[i], sp = li.querySelectorAll('span'); li.className = s.p >= 1 ? 'ok' : i === cur ? 'now' : ''; sp[0].textContent = (s.p >= 1 ? '✓ ' : '') + s.t; sp[1].textContent = s.p >= 1 ? '' : s.n; li.querySelector('i').style.width = s.p * 100 + '%'; });
+  $('#next').style.display = obra.done ? 'block' : 'none';
+  const h = hint(active().map((p) => p.m));
+  arrow.visible = !!h.at; if (h.at) arrow.base = h.at;
+  for (const p of active()) {
+    const m = p.m; p.hintEl.textContent = p.i ? hint([m]).text.replace(/tecla \d/, 'cambiá con M') : st.n === 2 ? hint([m]).text : h.text;
+    if (m.fallen) p.hintEl.textContent = `¡Se cayó la grúa! Tocá ${p.i ? 'B' : 'T'} para armarla de nuevo`;
+    else if (!m.fixed && !m.carrier && m.body.quaternion.vmult(C.Vec3.UNIT_Y).y < 0.4) p.hintEl.textContent = `¡Se volcó! Tocá ${p.i ? 'B' : 'T'} para enderezar`;
+    let g = null;
+    if (m.id === 'excavadora') g = ['Balde', m.bucketLoad / SCOOP]; if (m.id === 'volcador') g = ['Tierra', m.load / TRUCK_CAP]; if (m.id === 'cemento') g = ['Cemento', m.tank / TANK]; if (m.id === 'topadora') g = [m.blade ? 'Pala abajo' : 'Pala arriba', m.carried / 8];
+    const p2 = p.i === 1, key = m.id + st.n;
+    if (p.infoKey !== key) {
+      p.infoKey = key;
+      const hp = m.help.map((t) => (p2 ? t.replace('Mantené clic', 'Mantené P').replace('Clic', 'P').replace('Rueda', 'U y O') : t));
+      p.info.innerHTML = `<h3>${m.name}</h3>${g ? '<div class="gt"></div><div class="g"><i></i></div>' : ''}${hp.join('<br>')}<br>${m.fixed ? '' : p2 ? HTMLK('Flechas') + ' manejar' : HTMLK('WASD') + ' manejar'}`;
+    }
+    if (g) { p.info.querySelector('.gt').textContent = g[0]; p.info.querySelector('.g i').style.width = clamp(g[1], 0, 1) * 100 + '%'; }
+  }
+}
+function menuText() {
+  $('#mP').textContent = st.n === 1 ? 'Sumar otro jugador' : 'Jugar de a uno'; $('#mS').textContent = 'Sonido: ' + (audio.on ? 'sí' : 'no');
+  $('#mL').textContent = 'Gravedad lunar: ' + (st.moon ? 'sí' : 'no'); $('#mQ').textContent = 'Gráficos: ' + (Q.mode === 'auto' ? 'automáticos' : ['livianos', 'medios', 'altos'][Q.lv]);
+}
+function pause(v) { st.paused = v; clearInput(); $('#menu').classList.toggle('on', v); menuText(); [0, 1].forEach((i) => audio.engine(i, false, 0)); if (!v) { $('#win').classList.remove('on'); $('#mapa').classList.remove('on'); } }
+document.querySelectorAll('#start [data-p]').forEach((b) => { b.onclick = () => { audio.start(); b.blur(); st.elegidos = +b.dataset.p; $('#start').classList.remove('on'); verMapa(); }; });
+/* ---------- Menú de misiones ---------- */
+function verMapa() {
+  $('#menu').classList.remove('on'); $('#win').classList.remove('on');
+  const enCurso = obra.def && !obra.done && st.started;
+  $('#lista').innerHTML = OBRAS.map((o, i) => {
+    const ok = progreso.hechas.includes(i), abierta = i <= progreso.max, cur = enCurso && obra.n === i;
+    const estado = cur ? 'En curso' : ok ? '✓ Completada' : abierta ? '¡Jugar!' : `Completá la misión ${i - 1}`;
+    return `<button class="mi ${ok ? 'ok' : abierta ? 'ab' : 'no'}${i === progreso.max && !ok ? ' sig' : ''}" data-k="${i}" ${abierta ? '' : 'disabled'}><b class="nu">${abierta ? i : '<i class="ca"></i>'}</b><span><b>${o.name}</b><em>${o.txt}</em><u>${estado}</u></span></button>`;
+  }).join('');
+  $('#lista').querySelectorAll('button').forEach((b) => { b.onclick = () => elegir(+b.dataset.k); });
+  $('#mV').textContent = st.started ? 'Volver al juego' : 'Atrás';
+  st.paused = true; clearInput(); $('#mapa').classList.add('on');
+}
+function elegir(k) {
+  if (k > progreso.max) return;
+  const sigue = obra.n === k && !obra.done;
+  if (!st.started) { st.started = true; $('#ui').style.visibility = ''; }
+  if (!sigue) jugarObra(k);
+  pause(false); if (st.elegidos) { setPlayers(st.elegidos); st.elegidos = 0; }
+  if (!sigue || k === 0) asignar();
+  for (const p of active()) p.snap = true;
+}
+$('#mV').onclick = () => { if (st.started) return pause(false); $('#mapa').classList.remove('on'); $('#start').classList.add('on'); };
+$('#mE').onclick = $('#wE').onclick = verMapa;
+$('#menuB').onclick = (e) => { e.currentTarget.blur(); pause(true); };
+$('#cont').onclick = () => pause(false);
+$('#mP').onclick = () => { setPlayers(st.n === 1 ? 2 : 1); menuText(); };
+$('#mS').onclick = () => { audio.toggle(); menuText(); };
+$('#mL').onclick = moon;
+$('#mQ').onclick = () => { if (Q.mode === 'auto') { Q.mode = 'fijo'; Q.lv = 0; } else if (Q.lv < 2) Q.lv++; else Q.mode = 'auto'; applyQ(); menuText(); };
+$('#mH').onclick = () => { machines.forEach(sendHome); pause(false); };
+$('#mR').onclick = () => { startObra(obra.n); pause(false); asignar(); };
+let borrar = 0;
+$('#mZ').onclick = () => {
+  if (Date.now() - borrar > 4000) { borrar = Date.now(); $('#mZ').textContent = '¿Seguro? Tocá otra vez'; setTimeout(() => { $('#mZ').textContent = 'Borrar el progreso'; }, 4000); return; }
+  try { localStorage.removeItem('progreso'); localStorage.removeItem('obra'); } catch { /* sin guardado */ }
+  location.reload();
+};
+const next = () => { if (obra.n >= ULTIMA) return verMapa(); jugarObra(obra.n + 1); pause(false); };
+$('#next').onclick = (e) => { e.currentTarget.blur(); next(); }; $('#wN').onclick = next; $('#wF').onclick = () => { $('#win').classList.remove('on'); st.paused = false; clearInput(); };
+obra.onDone = () => { if (!obra.done) return; const fin = obra.n >= ULTIMA, s = OBRAS[obra.n + 1];
+  $('#winT').textContent = (obra.n ? `${obra.def.name}: ${obra.def.puente ? 'el puente aguantó' : 'edificio terminado'}. Va a quedar en tu ciudad. ` : 'Ya sabés usar todas las máquinas. ') + (fin ? '¡Completaste todas las misiones! Podés repetir la que quieras.' : `Se desbloqueó la misión ${obra.n + 1}: ${s.name}.`);
+  $('#wN').textContent = fin ? 'Ver las misiones' : 'Siguiente misión'; $('#wE').style.display = fin ? 'none' : ''; st.paused = true; clearInput(); $('#win').classList.add('on'); };
+
+/* ---------- Bucle ---------- */
+let acc = 0, time = 0;
+function tick(dt) {
+  time += dt;
+  if (!st.paused) {
+    readInput(dt);
+    for (const p of active()) { updateCam(p, dt); updateAim(p); }
+    G.shakes.length = 0;
+    for (const m of machines) updateMachine(m, m.player, dt);
+    acc = Math.min(acc + dt, DT * 3.01);
+    while (acc >= DT) { stepTools(); stepWorld(preStep); acc -= DT; }
+    syncMeshes(dt);
+    updateMissions(dt, machines.filter((m) => m.cargo).map((m) => m.cargo));
+    updateUI(dt);
+    active().forEach((p, i) => audio.engine(i, true, clamp(Math.abs(p.m.v || 0) / 14 + Math.abs(p.m.angV) * 0.25 + (p.inp.t ? 0.2 : 0), 0, 1)));
+    if (st.n === 1) audio.engine(1, false, 0);
+  }
+  updateParticles(st.paused ? 0 : dt);
+  if (arrow.base) { arrow.position.set(arrow.base.x, arrow.base.y + 0.6 + Math.sin(time * 5) * 0.35, arrow.base.z); arrow.rotation.y = time * 2; }
+  terrain.flush();
+}
+const intro = new THREE.PerspectiveCamera(50, 1, 0.3, 260);
+function render() {
+  if (!st.started) {
+    const a = time * 0.12 + 0.7; intro.aspect = vw / vh; intro.updateProjectionMatrix(); intro.position.set(Math.sin(a) * 42, 21, Math.cos(a) * 42); intro.lookAt(2, 4, -2);
+    renderer.setScissorTest(false); renderer.setViewport(0, 0, vw, vh); renderer.render(scene, intro); return;
+  }
+  renderer.setScissorTest(st.n === 2);
+  active().forEach((p, i) => {
+    players.forEach((o) => { o.ring.material.visible = o === p; });
+    renderer.shadowMap.autoUpdate = i === 0;
+    renderer.setViewport(p.vx, 0, p.w, vh); renderer.setScissor(p.vx, 0, p.w, vh); renderer.render(scene, p.cam);
+  });
+  renderer.shadowMap.autoUpdate = true;
+}
+let last = 0, ft = 0, fn = 0;
+function loop(t) {
+  requestAnimationFrame(loop);
+  const raw = (t - last) / 1000; last = t;
+  if (raw <= 0) return;
+  tick(Math.min(raw, 0.05)); render();
+  if (Q.mode === 'auto' && st.started && raw < 0.3) { ft += raw; if (++fn >= 90) {
+    const avg = ft / fn; ft = fn = 0;
+    // Si bajar la calidad no mejoró nada, la vuelve a subir y no insiste
+    if (Q.prev && avg > Q.prev * 0.88) { Q.lv = Math.min(2, Q.lv + 1); Q.stop = true; applyQ(); }
+    else if (!Q.stop && avg > 1 / 38 && Q.lv > 0) { Q.lv--; Q.prev = avg; applyQ(); return; }
+    Q.prev = 0;
+  } }
+}
+makeThumbs();
+bar.innerHTML = machines.map((m, i) => `<button title="${m.name}" aria-label="${m.name}"><img src="${thumbs[i]}" alt=""><b>${m.num}</b></button>`).join('');
+machines.forEach((m, i) => { bar.children[i].onclick = (e) => { e.currentTarget.blur(); players[0].take(m); }; });
+buildScenery(); loadCity(); startObra(Math.min(progreso.ult, progreso.max));
+if (!players[0].m) players[0].take(byId.excavadora, true);
+$('#ui').style.visibility = 'hidden'; players[1].ring.visible = false;
+machines.forEach((m) => updateMachine(m, null, 0.016)); syncMeshes(0);
+applyQ(); addEventListener('resize', resize);
+requestAnimationFrame(loop);
+window.__juego = { tick, render, players, machines, byId, obra, ents, terrain, down, hit, mouse, st, steps, hint, setPlayers, Q, renderer, next, hooks, elegir, verMapa, progreso, leccion, scene };

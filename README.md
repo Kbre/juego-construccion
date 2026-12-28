@@ -1,0 +1,47 @@
+# ¡Manos a la obra!
+
+Juego 3D de construcción para chicos de 7 a 10 años, para 1 o 2 jugadores.
+
+**Para jugar:** doble clic en `Jugar.html` (Chrome, Edge o Firefox). No necesita internet ni instalar nada.
+
+## Las misiones
+Se eligen en un menú y se desbloquean al completar la anterior. El progreso queda guardado en el navegador.
+
+| | Misión | Qué tiene de propio |
+|---|---|---|
+| 0 | Aprendizaje | Una lección por máquina. No se puede cambiar de máquina hasta cumplir cada objetivo. De a dos, se turnan. |
+| 1 | Casita | La obra básica completa. |
+| 2 | Escuela | Primero hay que sacar tres árboles y un auto viejo con una grúa. |
+| 3 | Castillo | Hay que demoler un edificio con la bola y llevar los escombros en el camión. |
+| 4 | Rascacielos | El viento mueve la carga: conviene soltar cuando se calma. Al final va una antena. |
+| 5 | Puente | Pilares, tres tramos y una prueba: cruzar con el camión cargado. |
+
+## Una obra paso a paso
+1. Excavadora (1) y camión volcador (3): cargar tierra de la montaña y llevarla al cartel marrón.
+2. Topadora (2) y aplanadora (7): nivelar. Naranja = sobra tierra, azul = falta, verde = listo.
+3. Camión de cemento (4): cargar en el silo y llenar los bloques vacíos.
+4. Grúa torre (5) o móvil (6): apilar los bloques en los lugares verdes y poner el techo.
+
+Lo que se termina queda en la ciudad.
+
+## Controles
+| | Jugador 1 | Jugador 2 |
+|---|---|---|
+| Manejar | W A S D | Flechas |
+| Apuntar / usar | Mouse / clic | I J K L / P |
+| Subir y bajar | Rueda o R F | U O |
+| Cambiar de máquina | 1 a 7 o Tab | M |
+| Turbo, salto, bocina, enderezar | Espacio, X, H, T | Enter, punto, N, B |
+| Cámara | Clic derecho, Q E, C (zoom) | sigue sola |
+
+La grúa torre aguanta los golpes comunes. Con un choque a turbo, o dos golpes fuertes seguidos, se cae y se desarma. Se vuelve a armar con T estando en ella, o con "Ordenar las máquinas" en el menú.
+
+G: gravedad lunar. Esc: menú (sumar jugador, sonido, gráficos).
+
+## Para modificarlo
+`npm install` y `npm run build` regeneran `Jugar.html` (y su copia `index.html`, la de la versión web) desde `src/`. `npm run dev` lo sirve en http://localhost:5178.
+`prueba.js` es un robot que juega solo, para probar cambios desde la consola del navegador.
+
+**Choques:** cada cosa responde según su peso. Los conos y pinos salen volando, un auto frena bastante y un árbol te para en seco. Los árboles se arrancan con un golpe a turbo, con varios golpes fuertes o con una grúa.
+
+Los modelos de las máquinas están en `src/maquinas.js`.
