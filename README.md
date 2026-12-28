@@ -31,7 +31,7 @@ Lo que se termina queda en la ciudad.
 |---|---|---|
 | Manejar | W A S D | Flechas |
 | Apuntar / usar | Mouse / clic | I J K L / P |
-| Subir y bajar | Rueda o R F | U O |
+| Subir y bajar | Rueda o R F | Re Pág, Av Pág (o U O) |
 | Cambiar de máquina | 1 a 7 o Tab | M |
 | Turbo, salto, bocina, enderezar o reparar | Espacio (o Shift, o dos toques a W), X, H, T | Shift derecho (o Enter, o dos toques a ↑), punto, N, B |
 | Cámara | Clic derecho, Q E, C (zoom) | sigue sola |

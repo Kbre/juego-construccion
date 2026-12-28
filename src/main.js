@@ -94,7 +94,7 @@ function layout() {
 /* ---------- Entrada ---------- */
 const down = new Set(), hit = new Set(), lanzado = new Set(), toques = {}, IMPULSO = new Set(['KeyW', 'KeyS', 'ArrowUp', 'ArrowDown']);
 const mouse = { x: 0, y: 0, l: false, r: false, wheel: 0, click: false };
-const PREV = new Set(['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Slash', 'Quote', 'Period', 'Enter']);
+const PREV = new Set(['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Slash', 'Quote', 'Period', 'Enter', 'PageUp', 'PageDown']);
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.altKey || e.metaKey) return;
   if (e.code === 'Escape' && st.started && !e.repeat) return pause(!st.paused);
@@ -138,7 +138,7 @@ function readInput(dt) {
       p.off.x += (z * s + x * c) * v; p.off.z += (z * c - x * s) * v;
       const l = Math.hypot(p.off.x, p.off.z), max = (p.m.maxR || 10) + 1; if (l > max) { p.off.x *= max / l; p.off.z *= max / l; }
     }
-    inp.lift += ax('KeyU', 'KeyO');
+    inp.lift += clamp(ax('PageUp', 'PageDown') + ax('KeyU', 'KeyO'), -1, 1); // U y O siguen andando, por los teclados sin Re Pág y Av Pág a mano
   };
   I.t = clamp(ax('KeyW', 'KeyS') + (solo ? ax('ArrowUp', 'ArrowDown') : 0), -1, 1);
   I.s = clamp(ax('KeyA', 'KeyD') + (solo ? ax('ArrowLeft', 'ArrowRight') : 0), -1, 1);
@@ -261,7 +261,7 @@ function updateUI(dt) {
     const p2 = p.i === 1, key = m.id + st.n;
     if (p.infoKey !== key) {
       p.infoKey = key;
-      const hp = m.help.map((t) => (p2 ? t.replace('Mantené clic', 'Mantené P').replace('Clic', 'P').replace('Rueda', 'U y O') : t));
+      const hp = m.help.map((t) => (p2 ? t.replace('Mantené clic', 'Mantené P').replace('Clic', 'P').replace('Rueda', 'Re Pág y Av Pág') : t));
       p.info.innerHTML = `<h3>${m.name}</h3>${g ? '<div class="gt"></div><div class="g"><i></i></div>' : ''}<div class="gt">Estado</div><div class="g es"><i></i></div>${hp.join('<br>')}<br>${m.fixed ? '' : p2 ? HTMLK('Flechas') + ' manejar' : HTMLK('WASD') + ' manejar'}`;
     }
     { const v = clamp(estado(m), 0, 1), q = p.info.querySelector('.es i'); q.style.width = v * 100 + '%'; q.style.background = color(v); }
