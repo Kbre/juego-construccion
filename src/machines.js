@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import * as M from './models.js';
 import * as Q from './maquinas.js';
-import { C, DT, G, world, setStatic, setDynamic, terrain, ents, scene, addEntity, removeEntity, hitRoot, uproot, boxShape, boxCorners, puff, PESADO } from './world.js';
+import { C, DT, G, world, setStatic, setDynamic, terrain, ents, scene, addEntity, removeEntity, hitRoot, uproot, APLASTA, palazo, boxShape, boxCorners, puff, PESADO } from './world.js';
 import { audio } from './audio.js';
 import { S } from './terrain.js';
 
@@ -68,7 +68,7 @@ DEF.forEach((d, i) => {
     Object.assign(m, { sway: 0, damage: 0, hitT: 0, pieces: [], onHit: (v, o) => {
       if (o.gentle) return;
       const b = o.body.velocity; // solo cuenta la velocidad horizontal
-      hurt(m, Math.min(v, Math.hypot(b.x, b.z)) * Math.min(1, o.mass / 2200) * (o.smash ? 2 : 1), b);
+      hurt(m, Math.min(v, Math.hypot(b.x, b.z)) * Math.min(1, o.mass / 2200) * (o.smash ? 2 : APLASTA[o.id] > 2 ? 1.4 : 1), b);
     } });
     // La base de hormigón es un cuerpo aparte: queda en su lugar aunque la torre se caiga
     addEntity({ kind: 'base', mass: 0, mesh: new THREE.Group(), pos: [hx, 0, hz], shapes: [boxShape(2, 0.5, 2, [0, 0.5, 0])], contacts: [], onHit: (v, o) => m.onHit(v, o) });
@@ -111,12 +111,12 @@ export function jump(m) {
 }
 
 /* ---------- Caída de la grúa torre ---------- */
-// Los golpes fuertes suman daño (que se repara solo). Con uno tremendo, o dos fuertes seguidos, se cae.
+// Los golpes fuertes suman daño (que se repara solo, de a poco). Aguanta varios: ninguno la tira de una.
 function hurt(m, p, v) {
   if (m.fallen) return;
   if (p > 1) m.sway = Math.max(m.sway, Math.min(0.035, p * 0.003));
-  if (p < 9 || m.hitT > 0) return;
-  m.hitT = 1.2; m.damage += (p / 17) ** 2;
+  if (p < 6 || m.hitT > 0) return; // los roces no cuentan
+  m.hitT = 1.2; m.damage += p < 12.5 ? 0.04 * (p - 5) / 7.5 : Math.min(p > 30 ? 0.5 : 0.34, 0.12 + (p - 12.5) / 45); m.golT = G.time;
   if (m.damage >= 1) m.topple = new C.Vec3(v.x, 0, v.z);
   else { audio.creak(); m.warn = true; }
 }
@@ -235,7 +235,7 @@ function brazoPesado(m, old, pose, lines, dt) {
   if (pen > 0.02 && sube) { // el brazo avanza contra algo pesado: pierde velocidad, y se planta si ya está muy apretado
     const vel = Math.hypot(wrap(m.ang - old.ang) * m.rad, m.rad - old.rad, old.h === undefined ? 0 : m.h - old.h) / dt, k = pen > 0.4 ? 0 : Math.min(1, EMPUJE / Math.max(vel, 0.01));
     if (k < 1) {
-      if ((m.golpeT || 0) <= 0 && vel > 2) { m.golpeT = 0.6; audio.thud(Math.max(4, Math.min(9, vel)), 2000); audio.clank(); G.shakes.push({ x: m.body.position.x, z: m.body.position.z, a: 0.12 }); }
+      if ((m.golpeT || 0) <= 0 && vel > 2) { m.golpeT = 0.6; { const pts = muestras(lines()); for (const e of pesados(m)) if (e.vida > 0 && toque(pts, e.body)) { if (m.id === 'excavadora') palazo(m, e, vel); else G.golpes.push([e, vel * 0.9]); } } audio.thud(Math.max(4, Math.min(9, vel)), 2000); audio.clank(); G.shakes.push({ x: m.body.position.x, z: m.body.position.z, a: 0.12 }); }
       m.ang = wrap(old.ang + wrap(m.ang - old.ang) * k); m.rad = old.rad + (m.rad - old.rad) * k; if (old.h !== undefined) m.h = old.h + (m.h - old.h) * k;
       m.angV *= k; if (m.radV) m.radV *= k;
       pose(); m.mesh.updateMatrixWorld(true);
@@ -249,14 +249,14 @@ function empujar(m) { // en cada paso de física: impulso limitado, igual y cont
   const A = m.body, pts = muestras(m.seg);
   for (const e of pesados(m)) {
     const b = e.body, t = toque(pts, b); if (!t) continue;
-    if (e.isMachine) m.push = b.position;
+    if (e.isMachine) m.push = b.position; m.palaT = G.time; // lo que toca con la pala no la lastima
     const n = t.n; if (Math.abs(n.y) < 0.75) { n.y = 0; n.normalize(); }
     const w = clamp(m.angV * 0.5, -0.4, 0.4), cierre = (A.velocity.x + w * (t.z - A.position.z) - b.velocity.x) * n.x + (A.velocity.z - w * (t.x - A.position.x) - b.velocity.z) * n.z - b.velocity.y * n.y;
     const choque = (A.velocity.x - b.velocity.x) * n.x + (A.velocity.z - b.velocity.z) * n.z, mr = 1 / (1 / A.mass + 1 / b.mass);
     const J = clamp((cierre + Math.min(1, t.pen * 2)) * mr, 0, (FUERZA + 26000 * Math.max(0, choque - 1)) * DT);
     if (J <= 0) continue;
     b.wakeUp(); A.wakeUp();
-    if (choque > 3 && (m.golpeT || 0) <= 0) { m.golpeT = 0.6; audio.thud(Math.min(12, choque), mr); audio.clank(); G.shakes.push({ x: t.x, z: t.z, a: Math.min(0.5, (choque * mr) / 30000) }); puff(t.x, b.position.y, t.z, 12, '#e6cfa8', { speed: 3, size: 0.3, spread: 2, g: 2 }); }
+    if (choque > 3 && (m.golpeT || 0) <= 0) { m.golpeT = 0.6; if (m.id === 'excavadora') palazo(m, e, choque); audio.thud(Math.min(12, choque), mr); audio.clank(); G.shakes.push({ x: t.x, z: t.z, a: Math.min(0.5, (choque * mr) / 30000) }); puff(t.x, b.position.y, t.z, 12, '#e6cfa8', { speed: 3, size: 0.3, spread: 2, g: 2 }); }
     n.scale(J, jv); jr.set(t.x - b.position.x, 0, t.z - b.position.z); b.applyImpulse(jv, jr);
     if (Math.abs(n.y) < 0.75) { jv.scale(-1, jv); A.applyImpulse(jv, jr.set(0, 0, 0)); }
   }
@@ -293,7 +293,7 @@ function bump(m, hit, speed) {
   if (t.root) hitRoot(t, speed * 2, { mass: 3000, body: { velocity: armVel(m, speed) } });
   if (t.id !== 'torre') return;
   const a = m.tip || m.tool, s = Math.sign(m.angV) || 1;
-  hurt(t, speed * 1.7, new C.Vec3((a.z - m.body.position.z) * s, 0, -(a.x - m.body.position.x) * s));
+  hurt(t, speed * 1.25, new C.Vec3((a.z - m.body.position.z) * s, 0, -(a.x - m.body.position.x) * s));
 }
 
 /* ---------- Manejo ---------- */
@@ -401,8 +401,8 @@ function crane(m, aim, inp, dt) {
   const plegada = !m.fixed && (m.guardar || m.fold >= 0.5), lista = m.fixed || m.fold < 0.05;
   if (m.fallen) { if (m.falling) fall(m, dt); return; }
   if (m.fixed) {
-    m.hitT -= dt; m.damage = Math.max(0, m.damage - 0.04 * dt);
-    if (m.warn) { m.warn = false; for (const c of machines) c.player && c.player.say('¡Cuidado! La grúa torre quedó floja'); }
+    m.hitT -= dt; m.damage = Math.max(0, m.damage - 0.003 * dt);
+    if (m.warn) { m.warn = false; for (const c of machines) c.player && c.player.say(m.damage > 0.6 ? '¡Cuidado! La grúa torre está por caerse' : 'La grúa torre recibió un golpe'); }
   }
   let tx = aim && aim.x, tz = aim && aim.z;
   if (m.auto) {

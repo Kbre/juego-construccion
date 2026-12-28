@@ -57,6 +57,33 @@ export const CONFETI = ['#ff5b8a', '#ffd21f', '#35b56a', '#2f9be8', '#b46cf0'];
 
 /* ---------- Entidades ---------- */
 export const PESADO = 1 << 19; // grupo de lo que pesa 300 kg o más
+// Intensidad del golpe que siente e. Se mide contra la velocidad máxima sin turbo de la máquina que embiste (= 12), así las
+// lentas también pueden romper cosas; con el turbo apretado vale 1,5 veces más. Ver los umbrales en danio.js
+const embiste = (m) => (m.isMachine && !m.fixed ? (12 / m.speed) * (m.input && m.input.turbo && m.input.t ? 1.5 : 1) : m.smash ? 2 : 1);
+// Las máquinas súper pesadas, embistiendo con turbo, rompen los objetos de un solo golpe
+export const APLASTA = { aplanadora: 3, topadora: 3, grua: 3, excavadora: 1.4 };
+// Cuánto sufre cada máquina según dónde recibe el golpe: [frente, costado, cola]. El rodillo y la pala rompen pero no se rompen
+const CORAZA = { aplanadora: [0, 1.1, 1.2], topadora: [0, 0.9, 1.1], excavadora: [0.9, 1, 0.5], volcador: [1.2, 1, 0.5], cemento: [1.2, 1, 0.8], grua: [0.8, 1.2, 0.6] };
+const lq = new C.Vec3(), lp = new C.Vec3();
+function lado(m, x, z) { // 0 frente, 1 costado, 2 cola
+  m.body.pointToLocalFrame(lq.set(x, m.body.position.y, z), lp); const h = m.w[0];
+  if (lp.z > h[1] + 0.4) return 0; // también las puntas de la pala y del rodillo
+  return Math.abs(lp.z) / (h[1] + 0.8) >= Math.abs(lp.x) / (h[0] + 0.3) ? (lp.z > 0 ? 0 : 2) : 1;
+}
+// Palazo de la excavadora: lastima un poco a lo que toca (según la velocidad de la pala) y nada a la propia excavadora
+export function palazo(m, e, vel) {
+  if (!(e.vida > 0) || e === m || vel < 3) return;
+  m.palaT = G.time; const p = m.body.position, c = e.isMachine ? 0.5 * CORAZA[e.id][lado(e, p.x, p.z)] : 1;
+  if (c > 0) G.golpes.push([e, 0, false, 1, c, Math.min(0.26, 0.05 + (vel - 3) * 0.035)]);
+}
+// Aplasta de un golpe solo con el rodillo, la pala o el frente de la grúa
+const fuerza = (m, p) => { const k = APLASTA[m.id] || 1; return k > 2 && lado(m, p.x, p.z) !== 0 ? 1.4 : k; };
+function golpe(e, o, v) {
+  if (!o.body.mass) return v * (e.isMachine ? 12 / e.speed : 1) * (APLASTA[e.id] > 2 ? 0.3 : 0.45); // contra algo fijo
+  const p = o.body.position, q = e.body.position, A = o.body.velocity, B = e.body.velocity, dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz) || 1;
+  const a = Math.max(0, (A.x * dx + A.z * dz) / l) * embiste(o), b = Math.max(0, -(B.x * dx + B.z * dz) / l) * embiste(e), cae = p.y > q.y + 0.8 ? Math.max(0, B.y - A.y) : 0, M = o.body.mass * (o.smash || 1);
+  return ((Math.max(v, a + b, cae > 5 ? cae * 1.6 : 0) * M) / (M + e.mass)) * (e.isMachine && !o.isMachine && !o.smash ? 0.7 : 1); // un objeto lastima menos que otra máquina
+}
 export function addEntity(o) {
   const e = { impactT: 0, ground: 0, pesado: o.mass >= 300, ...o };
   const b = (e.body = new C.Body({ mass: e.mass, linearDamping: e.linDamp ?? 0.02, angularDamping: e.angDamp ?? 0.2, sleepSpeedLimit: 0.25, sleepTimeLimit: 0.6 }));
@@ -77,10 +104,14 @@ export function addEntity(o) {
       impact(l, v, l.body.position, me && mo ? (me * mo) / (me + mo) : me + mo);
       if (l.body.mass && l.mass < 200 && h.mass > 5 * l.mass && !h.gentle && v > 4 && !l.carrier && !l.kick) { l.kick = true; G.kicks.push([l, h.body.velocity.clone()]); }
     }
-    // Golpe que siente e: cuánto le cambia la velocidad, según lo que pesa cada uno (ver danio.js)
     if (e.vida > 0 && !(o && o.gentle)) {
-      if (!o) { if (ev.body.armOf && ev.body.armOf !== e) G.golpes.push([e, v * 0.7]); }
-      else { const p = o.body.position, A = o.body.velocity, B = b.velocity, dx = b.position.x - p.x, dz = b.position.z - p.z, c = o.body.mass ? ((A.x - B.x) * dx + (A.z - B.z) * dz) / (Math.hypot(dx, dz) || 1) : 0; G.golpes.push([e, Math.max(v, c) * (o.body.mass ? (o.body.mass * (o.smash || 1)) / (o.body.mass * (o.smash || 1) + e.mass) : 0.6)]); }
+      const am = !o && ev.body.armOf; if (am && am.id === 'excavadora') palazo(am, e, v);
+      const g = !o ? (am && am.id !== 'excavadora' && ev.body.armOf !== e ? v * 1.3 : 0) : golpe(e, o, v), B = e.body, p = B.position;
+      if (g > 0) {
+        const k = !o || e.isMachine ? 1 : o.smash ? 3 : o.isMachine && o.input.turbo && o.input.t ? fuerza(o, p) : 1;
+        const c = !e.isMachine || e.fixed ? 1 : e.palaT > G.time - 0.8 && lado(e, ev.body.position.x, ev.body.position.z) === 0 ? 0 : CORAZA[e.id][o && !o.body.mass ? lado(e, p.x + B.velocity.x, p.z + B.velocity.z) : lado(e, ev.body.position.x, ev.body.position.z)];
+        G.golpes.push([e, g, false, k, c]);
+      }
     }
     if (o && (e.onHit || e.root)) {
       // El motor avisa un solo punto de contacto por choque: vale también la velocidad con que se acercaba

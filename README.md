@@ -33,11 +33,11 @@ Lo que se termina queda en la ciudad.
 | Apuntar / usar | Mouse / clic | I J K L / P |
 | Subir y bajar | Rueda o R F | U O |
 | Cambiar de máquina | 1 a 7 o Tab | M |
-| Turbo, salto, bocina, enderezar o reparar | Espacio, X, H, T | Enter, punto, N, B |
+| Turbo, salto, bocina, enderezar o reparar | Espacio (o Shift, o dos toques a W), X, H, T | Enter (o Shift derecho, o dos toques a ↑), punto, N, B |
 | Cámara | Clic derecho, Q E, C (zoom) | sigue sola |
 | Mirar el objetivo | V | coma |
 
-La grúa torre aguanta los golpes comunes. Con un choque a turbo, o dos golpes fuertes seguidos, se cae y se desarma. Se vuelve a armar con T estando en ella, o con "Ordenar las máquinas" en el menú.
+La grúa torre aguanta los golpes comunes. Con varios choques a turbo se cae y se desarma. Se vuelve a armar con T estando en ella, o con "Ordenar las máquinas" en el menú.
 
 G: gravedad lunar. Esc: menú (sumar jugador, sonido, gráficos).
 
@@ -47,4 +47,4 @@ G: gravedad lunar. Esc: menú (sumar jugador, sonido, gráficos).
 
 **Choques:** el brazo de la excavadora tiene fuerza limitada: puede correr a otra máquina de a poco, no lanzarla. Los camiones cargados pesan más y tardan más en arrancar. cada cosa responde según su peso. Los conos y pinos salen volando, un auto frena bastante y un árbol te para en seco. Los árboles se arrancan con un golpe a turbo, con varios golpes fuertes o con una grúa.
 
-Los modelos de las máquinas están en `src/maquinas.js`. El paisaje del horizonte, que sale al azar en cada misión, está en `src/horizonte.js`. El daño y la reparación (con el umbral debajo del cual un golpe no hace nada) están en `src/danio.js`, y los autos y los pedazos en `src/autos.js`.
+Los modelos de las máquinas están en `src/maquinas.js`. El paisaje del horizonte, que sale al azar en cada misión, está en `src/horizonte.js`. El daño y la reparación (roces: nada; choques sin turbo: poco; con turbo: mucho) están en `src/danio.js`, y los autos y los pedazos en `src/autos.js`.

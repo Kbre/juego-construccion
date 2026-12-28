@@ -6,11 +6,12 @@ import { mat, glassMat, part } from './models.js';
 import { abollar, APLASTADO, PEDAZOS } from './autos.js';
 import { audio } from './audio.js';
 
-// UMBRAL: por debajo de esa intensidad el daño es cero. El camión más rápido, sin turbo y en llano (12 m/s), queda justo abajo; con turbo, arriba.
+// Por debajo de ROCE × umbral no hay daño; de ahí al umbral, hasta LEVE por golpe. Cualquier máquina a su velocidad máxima sin turbo (12) queda justo abajo; con turbo, arriba.
 // tipo: [umbral, aguante por encima del umbral, cómo se llama]
-const T = { auto: [8.6, 19, 'el auto'], autoViejo: [8.6, 19, 'el auto viejo'], barril: [12.5, 28, 'el barril'], bano: [12, 28, 'el baño'], tubo: [9, 18, 'el tubo'], pino: [12.5, 28, 'el bolo'], cono: [12.5, 32, 'el cono'], cartel: [12, 24, 'el cartel'], playa: [13, 60, 'la pelota'], arbol: [9.5, 18, 'el árbol'] };
+const T = { auto: [9.4, 15, 'el auto'], autoViejo: [9.4, 15, 'el auto viejo'], barril: [12.5, 25, 'el barril'], bano: [12, 22, 'el baño'], tubo: [9.8, 15, 'el tubo'], pino: [12.5, 25, 'el bolo'], cono: [12.5, 28, 'el cono'], cartel: [12, 20, 'el cartel'], playa: [13, 56, 'la pelota'], arbol: [10, 15, 'el árbol'] };
 const COL = { auto: ['#b46cf0', '#9fdcf5', '#5b6168'], autoViejo: ['#5fa8a0', '#8a4a2a', '#5b6168'], bano: ['#38b6c9', '#ffffff', '#2a6fd6'], arbol: ['#3fa34d', '#4fbb5d', '#8a5a30'], playa: ['#ff5b8a', '#ffffff'], tubo: ['#aab4bd', '#d6dbe0'] };
-const MAQ = [7.5, 18], CAIDA_M = [13, 26], CAIDA_C = [12, 26]; // [umbral, aguante] de los golpes a máquinas y de las caídas contra el piso
+const ROCE = 0.45, LEVE = 0.06;
+const MAQ = [7.5, 15], CAIDA_M = [12, 18], CAIDA_C = [10.5, 16]; // [umbral, aguante] de los golpes a máquinas y de las caídas contra el piso
 const sucio = Object.assign(mat.clone(), { color: new THREE.Color('#c4bcb0') }), quemado = Object.assign(mat.clone(), { color: new THREE.Color('#77716b') }), vidrioRoto = Object.assign(glassMat.clone(), { color: new THREE.Color('#3b4750') });
 const rotos = []; // { e, piezas, sacado }
 const rnd = (a) => (Math.random() - 0.5) * 2 * a, vx = new THREE.Vector3(), qx = new THREE.Quaternion();
@@ -21,16 +22,20 @@ export function iniciarDanio() {
   for (const e of ents) if (e.kind === 'cosa' && T[e.tipo]) e.vida = 1;
   for (const m of machines) if (!m.fixed) m.vida = 1;
 }
-function golpear(e, v, piso) {
+function golpear(e, v, piso, k = 1, coraza = 1, fijo = 0) {
   if (e.vida === undefined || e.gone || e.roto || e.rota || e.root || e.tween) return;
   const [u, r] = piso ? (e.isMachine ? CAIDA_M : CAIDA_C) : e.isMachine ? MAQ : T[e.tipo];
-  let d = (v - u) / r; if (d <= 0) return;
+  // Roces: nada. Choques sin turbo: un poco. Por encima de `u` (turbo, caídas altas): mucho más
+  let d = fijo || (v > u ? (piso ? 0 : LEVE) + (v - u) / r : piso ? 0 : (LEVE * (v - u * ROCE)) / (u * (1 - ROCE))); if (d <= 0) return;
   if (G.time - (e.golT ?? -9) > 0.5) { e.golT = G.time; e.golD = 0; } // los contactos de un mismo choque cuentan una vez: el más fuerte
-  const antes = e.vida; d = Math.min(d, 0.6); e.vida -= Math.max(0, d - e.golD); e.golD = Math.max(e.golD, d);
+  const antes = e.vida; d = piso ? Math.min(d, 0.6) : v > u ? Math.min(d * k, k > 2 ? 2 : 0.4 * k) : d; d *= coraza; if (d <= 0) return; e.vida -= Math.max(0, d - e.golD); e.golD = Math.max(e.golD, d);
   if (e.vida <= 0 && !(e.deMision && !APLASTADO[e.tipo])) return e.isMachine ? averiar(e) : romper(e);
   e.vida = Math.max(e.vida, 0.02);
+  { const p = e.body.position; puff(p.x, p.y + 0.8, p.z, 12, ['#ffd21f', '#ffffff', ...(COL[e.tipo] || ['#8d969f'])], { speed: 5, size: 0.16, spread: 1.6, up: 1.3 }); audio.clank(); }
   if (e.isMachine) { vestir(e); if (antes >= 0.35 && e.vida < 0.35) { audio.bad(); e.player && e.player.say('¡Cuidado! La máquina está muy golpeada'); } }
-  else if (antes >= 0.55 && e.vida < 0.55 && ['auto', 'autoViejo', 'barril', 'bano'].includes(e.tipo)) { e.geo0 = e.geo0 || e.mesh.geometry; e.mesh.geometry = abollar(e.geo0, 0.13, 0.94, 0.12); audio.clank(); }
+  else if (['auto', 'autoViejo', 'barril', 'bano'].includes(e.tipo)) { // se abolla desde el primer golpe fuerte
+    const n = e.vida < 0.5 ? 2 : e.vida < 0.97 ? 1 : 0; if (n > (e.abollado || 0)) { e.abollado = n; e.geo0 = e.geo0 || e.mesh.geometry; e.mesh.geometry = abollar(e.geo0, [0, 0.09, 0.19][n], [1, 0.96, 0.88][n], [0, 0.08, 0.22][n]); }
+  }
 }
 const suelto = (e) => machines.forEach((c) => { if (c.cargo === e) release(c, true); if (c.auto && c.auto.ent === e) c.auto = null; });
 
@@ -58,7 +63,7 @@ function romper(e) {
 /* ---------- Máquinas averiadas ---------- */
 const CAE = { excavadora: ['stick'], topadora: ['blade'], volcador: ['bed'], cemento: ['drum'], grua: ['boom'], aplanadora: ['drum'] };
 function vestir(m) { // de limpia a sucia y a quemada
-  const k = m.rota ? 2 : m.vida < 0.5 ? 1 : 0; if (k === (m.traje || 0)) return; m.traje = k;
+  const k = m.rota ? 2 : m.vida < 0.7 ? 1 : 0; if (k === (m.traje || 0)) return; m.traje = k;
   m.mesh.traverse((o) => { if (!o.isMesh) return; o.userData.m0 = o.userData.m0 || o.material; const a = o.userData.m0; o.material = a === mat ? [mat, sucio, quemado][k] : a === glassMat && k === 2 ? vidrioRoto : a; });
 }
 function averiar(m) {
@@ -105,7 +110,7 @@ function terminar(R, quieto) { // deja todo como nuevo, de una vez
   e.tween = null; e.vida = 1; e.golT = -9;
   if (R.sacado) { e.gone = false; ents.push(e); scene.add(e.mesh); world.addBody(b); }
   if (R.p1) { b.position.copy(R.p1); b.quaternion.copy(R.q1); }
-  if (e.geo0) { e.mesh.geometry = e.geo0; e.roto = false; }
+  if (e.geo0) { e.mesh.geometry = e.geo0; e.roto = false; e.abollado = 0; }
   if (e.isMachine) {
     m0(e);
   }
@@ -129,18 +134,37 @@ export function arreglar(m) {
 // Qué cartel mostrar: { propia } si la máquina está rota, { otra } si hay algo roto cerca
 export function avisoRoto(m) { const R = rotos.find((r) => r.e === m); if (R) return { propia: true, yendo: R.yendo }; if (m.fallen) return null; const c = cerca(m); return c ? { otra: nombre(c.e) } : null; }
 hooks.sana = (m) => { const R = rotos.find((r) => r.e === m); if (R) terminar(R, true); if (m.vida !== undefined) { m.vida = 1; vestir(m); } };
-hooks.repararTodo = () => { while (rotos.length) terminar(rotos[0], true); for (const e of ents) if (e.vida !== undefined) { e.vida = 1; if (e.geo0) e.mesh.geometry = e.geo0; } };
+hooks.repararTodo = () => { while (rotos.length) terminar(rotos[0], true); for (const e of ents) if (e.vida !== undefined) { e.vida = 1; if (e.geo0) e.mesh.geometry = e.geo0; e.abollado = 0; } };
 
+/* ---------- Barra que aparece sobre lo golpeado ---------- */
+const barras = [];
+function barra(e, v) {
+  let b = barras.find((q) => q.e === e);
+  if (!b) {
+    if (barras.length > 7) { b = barras.shift(); } else { const cv = document.createElement('canvas'); cv.width = 128; cv.height = 24; const tex = new THREE.CanvasTexture(cv), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, fog: false })); s.scale.set(3.2, 0.6, 1); s.renderOrder = 9; scene.add(s); b = { cv, tex, s }; }
+    b.e = e; b.v = -1; barras.push(b);
+  }
+  b.t = 3.5; if (Math.abs(v - b.v) < 0.004) return; b.v = v;
+  const g = b.cv.getContext('2d'); g.fillStyle = '#23272b'; g.fillRect(0, 0, 128, 24); g.fillStyle = '#5b6168'; g.fillRect(4, 4, 120, 16); g.fillStyle = color(v); g.fillRect(4, 4, 120 * Math.max(0, v), 16); b.tex.needsUpdate = true;
+}
+export const color = (v) => (v > 0.6 ? '#35b56a' : v > 0.35 ? '#ffb514' : '#e8453c');
+// Estado de una máquina, de 0 a 1 (la torre lleva su propia cuenta)
+export const estado = (m) => (m.fixed ? (m.fallen ? 0 : 1 - m.damage) : m.vida);
+function moverBarras(dt) {
+  for (const e of ents) if (e.golT !== undefined && G.time - e.golT < 0.1 && G.time >= e.golT) barra(e, e.fixed ? estado(e) : e.vida);
+  for (const b of barras) { b.t -= dt; b.s.visible = b.t > 0 && !b.e.gone; const p = b.e.body.position; if (b.e.fixed) b.s.position.set(p.x, 7, p.z); else b.s.position.set(p.x, p.y + b.e.attachY + 1.6, p.z); }
+}
 export function updateDanio(dt) {
-  for (const [e, v, piso] of G.golpes.splice(0)) golpear(e, v, piso);
+  moverBarras(dt);
+  for (const g of G.golpes.splice(0)) golpear(...g);
   for (const R of rotos.slice()) {
     for (const o of R.piezas) if (o.suelta > 0 && (o.suelta -= dt) <= 0 && !R.yendo) { o.body.collisionResponse = true; o.noBounce = true; }
     if (R.fin !== undefined && (R.fin -= dt) <= 0) { const n = nombre(R.e); terminar(R); decir('¡Listo! Quedó como nuevo: ' + n); }
   }
   for (const m of machines) {
     if (m.vida === undefined) continue;
-    if (!m.rota && m.vida < 1) { m.vida = Math.min(1, m.vida + 0.003 * dt); vestir(m); }
-    if (m.vida < 0.35 && Math.random() < dt * (m.rota ? 9 : 4)) { const p = m.body.position; puff(p.x, p.y + 1.2, p.z, 1, m.rota ? ['#4a4e54', '#6b7077'] : '#a9adb2', { size: m.rota ? 0.5 : 0.36, spread: 1, speed: 0.5, vy: 1.8, g: -1.2, life: 1.8 }); }
+    if (!m.rota && m.vida < 1) { m.vida = Math.min(1, m.vida + 0.001 * dt); vestir(m); }
+    if (m.vida < 0.5 && Math.random() < dt * (m.rota ? 9 : 4)) { const p = m.body.position; puff(p.x, p.y + 1.2, p.z, 1, m.rota ? ['#4a4e54', '#6b7077'] : '#a9adb2', { size: m.rota ? 0.5 : 0.36, spread: 1, speed: 0.5, vy: 1.8, g: -1.2, life: 1.8 }); }
   }
 }
 export { rotos };

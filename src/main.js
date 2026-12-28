@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { scene, terrain, ents, stepWorld, syncMeshes, updateParticles, castAim, G, DT, C } from './world.js';
 import { machines, byId, updateMachine, preStep, stepTools, heading, jump, sendHome, hooks, TRUCK_CAP, TANK, SCOOP } from './machines.js';
-import { arreglar, avisoRoto, updateDanio, iniciarDanio, rotos } from './danio.js';
+import { arreglar, avisoRoto, estado, color, updateDanio, iniciarDanio, rotos } from './danio.js';
 import { obra, startObra, jugarObra, leccion, progreso, ULTIMA, loadCity, buildScenery, updateMissions, steps, hint, setToast, OBRAS } from './missions.js';
 import { audio } from './audio.js';
 import { updateHyd } from './models.js';
@@ -61,6 +61,10 @@ class Player {
 const congelar = (p) => { if (!p.keysAim) { p.quieto = true; p.mov = 0; p.pausa = 1; } };
 const players = [new Player(0), new Player(1)];
 const active = () => players.slice(0, st.n);
+// Lo mismo cada vez que la pantalla cambia sola y el mouse queda apuntando a otro lado sin querer: menús, misiones, ventana, máquina recuperada
+const congelarTodo = () => players.forEach(congelar);
+const recuperada = (p) => { const mal = !!p.m && !!(p.m.rota || p.m.fallen); if (p.mal === p.m && !mal && p.m) congelar(p); p.mal = mal ? p.m : null; };
+addEventListener('focus', congelarTodo); document.documentElement.addEventListener('pointerenter', congelarTodo);
 setToast((t) => active().forEach((p) => p.say(t)));
 function haciaObjetivo(p) { const h = hint([p.m]), f = p.focus; if (!h.at) return null; const c = p.m.fixed ? { x: 9, z: -4 } : p.m.body.position, dx = h.at.x - c.x, dz = h.at.z - c.z; return Math.hypot(dx, dz) < 2 ? null : Math.atan2(dx, dz) + (p.m.id === 'grua' ? 0.4 : 0); } // un poco de costado, para que la grúa no tape
 function asignar() {
@@ -70,7 +74,7 @@ function asignar() {
   for (const [p, m] of quien) if (m) p.take(m, true);
   for (const p of active()) if (!p.m) p.take(machines.find((m) => !m.player), true);
   for (const p of active()) if (leccion() && p.m === leccion().m) { p.buscar = 1.6; p.yaw = haciaObjetivo(p) ?? p.yaw; }
-  drawBar();
+  congelarTodo(); drawBar();
 }
 hooks.leccion = () => { clearInput(); asignar(); }; // suelta las teclas para que la máquina nueva no salga andando
 function setPlayers(n) {
@@ -78,7 +82,7 @@ function setPlayers(n) {
   if (n === 2 && !players[1].m) players[1].take([byId.volcador, byId.topadora, byId.torre].find((m) => !m.player), true);
   if (n === 1 && players[1].m) { players[1].m.player = null; players[1].m = null; }
   asignar();
-  document.body.classList.toggle('split', n === 2); resize(); drawBar();
+  document.body.classList.toggle('split', n === 2); resize(); congelarTodo(); drawBar();
 }
 function layout() {
   const w = st.n === 2 ? vw / 2 : vw;
@@ -88,7 +92,7 @@ function layout() {
   });
 }
 /* ---------- Entrada ---------- */
-const down = new Set(), hit = new Set();
+const down = new Set(), hit = new Set(), lanzado = new Set(), toques = {}, IMPULSO = new Set(['KeyW', 'KeyS', 'ArrowUp', 'ArrowDown']);
 const mouse = { x: 0, y: 0, l: false, r: false, wheel: 0, click: false };
 const PREV = new Set(['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Slash', 'Quote', 'Period', 'Enter']);
 addEventListener('keydown', (e) => {
@@ -96,10 +100,14 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && st.started && !e.repeat) return pause(!st.paused);
   if (st.paused) return;
   if (PREV.has(e.code)) e.preventDefault();
-  if (!e.repeat) { down.add(e.code); hit.add(e.code); }
+  if (!e.repeat) {
+    down.add(e.code); hit.add(e.code);
+    // Doble toque para adelante o atrás = turbo mientras no se suelte (muchos teclados no leen tres teclas juntas)
+    const t = performance.now(); if (IMPULSO.has(e.code)) { if (t - (toques[e.code] || -1e4) < 320) lanzado.add(e.code); toques[e.code] = t; }
+  }
 });
-addEventListener('keyup', (e) => down.delete(e.code));
-const clearInput = () => { down.clear(); hit.clear(); mouse.l = mouse.r = mouse.click = false; };
+addEventListener('keyup', (e) => { down.delete(e.code); lanzado.delete(e.code); });
+const clearInput = () => { down.clear(); lanzado.clear(); hit.clear(); mouse.l = mouse.r = mouse.click = false; };
 addEventListener('blur', clearInput);
 document.addEventListener('visibilitychange', () => { if (document.hidden && st.started && !st.paused) pause(true); });
 addEventListener('contextmenu', (e) => e.preventDefault());
@@ -119,6 +127,7 @@ cv.addEventListener('wheel', (e) => { e.preventDefault(); mouse.wheel -= Math.si
 const ax = (a, b) => (down.has(a) ? 1 : 0) - (down.has(b) ? 1 : 0), any = (...k) => k.some((c) => down.has(c)), hits = (...k) => k.some((c) => hit.has(c));
 function readInput(dt) {
   const [a, b] = players, solo = st.n === 1, I = a.inp;
+  active().forEach(recuperada);
   if (a.pausa > 0 && !mouse.r) a.pausa -= dt;
   const two = (p, inp) => {
     const x = ax('KeyJ', 'KeyL'), z = ax('KeyI', 'KeyK');
@@ -136,7 +145,7 @@ function readInput(dt) {
   I.lift = ax('KeyR', 'KeyF');
   if (mouse.wheel) { if (a.m.crane || a.m.id === 'excavadora') a.wl = clamp((a.wl || 0) + mouse.wheel * 0.09, -0.4, 0.4); else a.zoom = clamp(a.zoom * (1 - mouse.wheel * 0.08), 0.6, 1.9); }
   if (a.wl) { I.lift += Math.sign(a.wl) * 1.4; a.wl = Math.abs(a.wl) <= dt ? 0 : a.wl - Math.sign(a.wl) * dt; }
-  I.hold = mouse.l || (solo && down.has('KeyP')); I.click = mouse.click || (solo && hits('KeyP')); I.turbo = any('Space') || (solo && down.has('Enter'));
+  I.hold = mouse.l || (solo && down.has('KeyP')); I.click = mouse.click || (solo && hits('KeyP')); I.turbo = any('Space', 'ShiftLeft') || lanzado.has('KeyW') || lanzado.has('KeyS') || (solo && (lanzado.has('ArrowUp') || lanzado.has('ArrowDown') || down.has('ShiftRight'))) || (solo && down.has('Enter'));
   const cy = ax('KeyQ', 'KeyE'); if (cy) { a.yaw += cy * 1.9 * dt; a.manual = 3; congelar(a); }
   if (I.click) a.quieto = false;
   if (solo) two(a, I);
@@ -144,17 +153,17 @@ function readInput(dt) {
   const cycle = (p) => { for (let k = 1; k < 8; k++) { const m = machines[(p.m.num - 1 + k) % 7]; if (!m.player) return p.take(m); } };
   if (hits('Tab') || (solo && hits('KeyM'))) cycle(a);
   if (hits('KeyH') || (solo && hits('KeyN'))) audio.horn();
-  if (hits('KeyT') || (solo && hits('KeyB'))) arreglar(a.m);
+  if (hits('KeyT') || (solo && hits('KeyB'))) { arreglar(a.m); congelar(a); }
   if (hits('KeyX') || (solo && hits('Period'))) jump(a.m);
   if (hits('KeyC')) { congelar(a); a.zoom = a.zoom < 0.9 ? 1 : a.zoom < 1.2 ? 1.5 : 0.65; }
   if (hits('KeyG')) moon();
   if (!solo) {
     const J = b.inp;
-    J.t = ax('ArrowUp', 'ArrowDown'); J.s = ax('ArrowLeft', 'ArrowRight'); J.lift = 0; J.hold = down.has('KeyP'); J.click = hits('KeyP'); J.turbo = down.has('Enter');
+    J.t = ax('ArrowUp', 'ArrowDown'); J.s = ax('ArrowLeft', 'ArrowRight'); J.lift = 0; J.hold = down.has('KeyP'); J.click = hits('KeyP'); J.turbo = down.has('Enter') || down.has('ShiftRight') || lanzado.has('ArrowUp') || lanzado.has('ArrowDown');
     two(b, J);
     if (hits('KeyM')) cycle(b);
     if (hits('KeyN')) audio.horn();
-    if (hits('KeyB')) arreglar(b.m);
+    if (hits('KeyB')) { arreglar(b.m); congelar(b); }
     if (hits('Period')) jump(b.m);
   }
   hit.clear(); mouse.click = false; mouse.wheel = 0;
@@ -250,9 +259,9 @@ function updateUI(dt) {
     if (p.infoKey !== key) {
       p.infoKey = key;
       const hp = m.help.map((t) => (p2 ? t.replace('Mantené clic', 'Mantené P').replace('Clic', 'P').replace('Rueda', 'U y O') : t));
-      p.info.innerHTML = `<h3>${m.name}</h3>${g ? '<div class="gt"></div><div class="g"><i></i></div>' : ''}${m.fixed ? '' : '<div class="gt">Estado</div><div class="g es"><i></i></div>'}${hp.join('<br>')}<br>${m.fixed ? '' : p2 ? HTMLK('Flechas') + ' manejar' : HTMLK('WASD') + ' manejar'}`;
+      p.info.innerHTML = `<h3>${m.name}</h3>${g ? '<div class="gt"></div><div class="g"><i></i></div>' : ''}<div class="gt">Estado</div><div class="g es"><i></i></div>${hp.join('<br>')}<br>${m.fixed ? '' : p2 ? HTMLK('Flechas') + ' manejar' : HTMLK('WASD') + ' manejar'}`;
     }
-    if (!m.fixed) { const v = p.info.querySelector('.es i'); v.style.width = clamp(m.vida, 0, 1) * 100 + '%'; v.style.background = m.vida > 0.5 ? '#35b56a' : m.vida > 0.35 ? '#ffb514' : '#e8453c'; }
+    { const v = clamp(estado(m), 0, 1), q = p.info.querySelector('.es i'); q.style.width = v * 100 + '%'; q.style.background = color(v); }
     if (g) { p.info.querySelector('.gt').textContent = g[0]; p.info.querySelector('.g i').style.width = clamp(g[1], 0, 1) * 100 + '%'; }
   }
 }
@@ -260,7 +269,7 @@ function menuText() {
   $('#mP').textContent = st.n === 1 ? 'Sumar otro jugador' : 'Jugar de a uno'; $('#mS').textContent = 'Sonido: ' + (audio.on ? 'sí' : 'no');
   $('#mL').textContent = 'Gravedad lunar: ' + (st.moon ? 'sí' : 'no'); $('#mQ').textContent = 'Gráficos: ' + (Q.mode === 'auto' ? 'automáticos' : ['livianos', 'medios', 'altos'][Q.lv]);
 }
-function pause(v) { st.paused = v; clearInput(); $('#menu').classList.toggle('on', v); menuText(); [0, 1].forEach((i) => audio.engine(i, false, 0)); if (!v) { $('#win').classList.remove('on'); $('#mapa').classList.remove('on'); } }
+function pause(v) { if (!v) congelarTodo(); st.paused = v; clearInput(); $('#menu').classList.toggle('on', v); menuText(); [0, 1].forEach((i) => audio.engine(i, false, 0)); if (!v) { $('#win').classList.remove('on'); $('#mapa').classList.remove('on'); } }
 document.querySelectorAll('#start [data-p]').forEach((b) => { b.onclick = () => { audio.start(); b.blur(); st.elegidos = +b.dataset.p; $('#start').classList.remove('on'); verMapa(); }; });
 /* ---------- Menú de misiones ---------- */
 function verMapa() {
@@ -301,7 +310,7 @@ $('#mZ').onclick = () => {
   location.reload();
 };
 const next = () => { if (obra.n >= ULTIMA) return verMapa(); jugarObra(obra.n + 1); pause(false); };
-$('#next').onclick = (e) => { e.currentTarget.blur(); next(); }; $('#wN').onclick = next; $('#wF').onclick = () => { $('#win').classList.remove('on'); st.paused = false; clearInput(); };
+$('#next').onclick = (e) => { e.currentTarget.blur(); next(); }; $('#wN').onclick = next; $('#wF').onclick = () => { $('#win').classList.remove('on'); st.paused = false; clearInput(); congelarTodo(); };
 obra.onDone = () => { if (!obra.done) return; const fin = obra.n >= ULTIMA, s = OBRAS[obra.n + 1];
   $('#winT').textContent = (obra.n ? `${obra.def.name}: ${obra.def.puente ? 'el puente aguantó' : 'edificio terminado'}. Va a quedar en tu ciudad. ` : 'Ya sabés usar todas las máquinas. ') + (fin ? '¡Completaste todas las misiones! Podés repetir la que quieras.' : `Se desbloqueó la misión ${obra.n + 1}: ${s.name}.`);
   $('#wN').textContent = fin ? 'Ver las misiones' : 'Siguiente misión'; $('#wE').style.display = fin ? 'none' : ''; st.paused = true; clearInput(); $('#win').classList.add('on'); };
@@ -374,6 +383,6 @@ buildScenery(); iniciarDanio(); loadCity(); startObra(Math.min(progreso.ult, pro
 if (!players[0].m) players[0].take(byId.excavadora, true);
 $('#ui').style.visibility = 'hidden'; players[1].ring.visible = false;
 machines.forEach((m) => updateMachine(m, null, 0.016)); syncMeshes(0);
-applyQ(); addEventListener('resize', resize);
+applyQ(); addEventListener('resize', () => { resize(); congelarTodo(); });
 requestAnimationFrame(loop);
 window.__juego = { tick, render, players, machines, byId, obra, ents, terrain, down, hit, mouse, st, steps, hint, setPlayers, Q, renderer, next, hooks, elegir, verMapa, progreso, leccion, scene, sortear, rotos, G, arreglar };
