@@ -298,6 +298,7 @@ function bump(m, hit, speed) {
 
 /* ---------- Manejo ---------- */
 const up = new C.Vec3(), f = new C.Vec3(), s = new C.Vec3(), nn = new C.Vec3(), ax = new C.Vec3();
+const GIRO_TURBO = 1.8; // cuánto más rápido giran con turbo las que giran en el lugar
 function drive(m) {
   if (m.fixed || m.tween) return;
   const b = m.body, { t, s: st, turbo } = m.input;
@@ -335,7 +336,7 @@ function drive(m) {
   if (t && Math.abs(turn) < 0.4) turn = 0.4 * t; // trabado contra algo: igual puede girar
   // Con orugas gira en el lugar; marcha atrás dobla como un auto: la cola va hacia el lado de la tecla
   const atras = t < 0 ? v < 0.5 : !t && v < -0.5;
-  const want = st * m.turn * (m.tracked ? (atras ? -1 : 1) : turn), wy = b.angularVelocity.dot(up);
+  const want = st * m.turn * (m.tracked ? (atras ? -1 : 1) * (turbo ? GIRO_TURBO : 1) : turn), wy = b.angularVelocity.dot(up);
   b.angularVelocity.addScaledVector(clamp(want - wy, -7 * DT, 7 * DT) * k, up, b.angularVelocity);
   m.yawRate = wy;
 }
