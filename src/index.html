@@ -100,9 +100,9 @@ body.tactil .toast{left:50%;font-size:18px}
 #tactil button.on{background:var(--y);transform:translateY(2px)}
 #palanca{left:var(--iz);bottom:var(--ab);width:128px;height:128px;border-radius:50%;background:rgba(255,255,255,.45);border:3px solid rgba(255,255,255,.8)}
 #palanca i{position:absolute;inset:25%;border-radius:50%;background:var(--y);box-shadow:0 3px 0 rgba(34,38,43,.28)}
-#tactil [data-tecla=KeyQ]{left:var(--iz);bottom:calc(var(--ab) + 136px)}
-#tactil [data-tecla=KeyC]{left:calc(var(--iz) + 54px);bottom:calc(var(--ab) + 136px)}
-#tactil [data-tecla=KeyE]{left:calc(var(--iz) + 108px);bottom:calc(var(--ab) + 136px)}
+#tactil :is([data-tecla=KeyQ],[data-tecla=KeyC],[data-tecla=KeyE]){width:40px;height:40px;font-size:17px;bottom:calc(var(--ab) + 134px)}
+#tactil [data-tecla=KeyQ]{left:var(--iz)}#tactil [data-tecla=KeyE]{left:calc(var(--iz) + 88px)}
+#tactil [data-tecla=KeyC]{left:calc(var(--iz) + 44px);bottom:calc(var(--ab) + 150px)}
 #tactil [data-tecla=KeyP]{right:var(--de);bottom:var(--ab);width:84px;height:84px;background:var(--y)}#tactil [data-tecla=KeyP].on{background:#fff}
 #tactil [data-tecla=Space]{right:calc(var(--de) + 92px);bottom:var(--ab);width:60px;height:60px;font-size:13px;color:#000}
 #tactil [data-tecla=KeyR]{right:var(--de);bottom:calc(var(--ab) + 92px)}
