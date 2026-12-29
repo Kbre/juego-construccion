@@ -27,17 +27,19 @@ Se eligen en un menú y se desbloquean al completar la anterior. El progreso que
 Lo que se termina queda en la ciudad.
 
 ## Controles
-| | Jugador 1 | Jugador 2 |
+| | Jugador 1 (izquierda, teclado) | Jugador 2 (derecha, mouse) |
 |---|---|---|
 | Manejar | W A S D | Flechas |
-| Apuntar / usar | Mouse / clic | I J K L / P |
-| Subir y bajar | Rueda o R F | Re Pág, Av Pág (o U O) |
-| Cambiar de máquina | 1 a 7 o Tab | M |
+| Apuntar / usar | I J K L / P | Mouse / clic |
+| Subir y bajar | R F (o U O) | Rueda, Re Pág, Av Pág |
+| Cambiar de máquina | 1 a 7 o Tab | M o clic en la barra |
 | Turbo, salto, bocina, enderezar o reparar | Espacio (o Shift, o dos toques a W), X, H, T | Shift derecho (o Enter, o dos toques a ↑), punto, N, B |
-| Cámara | Clic derecho, Q E, C (zoom) | sigue sola |
+| Cámara | Q E, C (zoom) | Clic derecho |
 | Mirar el objetivo | V | coma |
 
-Jugando de a uno funcionan las dos columnas.
+El mouse es del que se sienta a la derecha, para que no se crucen las manos. En el menú (Ajustes, Mouse) se le puede pasar al otro: el que se queda sin mouse apunta con I J K L y P. Jugando de a uno funcionan las dos columnas.
+
+**En el celular o la tablet** (un jugador, con la pantalla acostada): se maneja con la palanca, se apunta tocando la obra y se usa la máquina con el botón USAR. Con dos dedos sobre la obra se mueve la cámara: arrastrar la gira, separarlos o juntarlos acerca o aleja. Los demás botones son turbo, subir y bajar, girar la cámara, zoom, bocina, salto y reparar.
 
 La grúa torre aguanta los golpes comunes. Con varios choques a turbo se cae y se desarma. Se vuelve a armar con T estando en ella, o con "Ordenar las máquinas" en el menú.
 
@@ -49,4 +51,4 @@ G: gravedad lunar. Esc: menú (sumar jugador, sonido, gráficos).
 
 **Choques:** el brazo de la excavadora tiene fuerza limitada: puede correr a otra máquina de a poco, no lanzarla. Los camiones cargados pesan más y tardan más en arrancar. cada cosa responde según su peso. Los conos y pinos salen volando, un auto frena bastante y un árbol te para en seco. Los árboles se arrancan con un golpe a turbo, con varios golpes fuertes o con una grúa.
 
-Los modelos de las máquinas están en `src/maquinas.js`. El paisaje del horizonte, que sale al azar en cada misión, está en `src/horizonte.js`. El daño y la reparación (roces: nada; choques sin turbo: poco; con turbo: mucho) están en `src/danio.js`, y los autos y los pedazos en `src/autos.js`.
+Los controles táctiles están en `src/tactil.js`: cada botón aprieta la tecla equivalente del jugador 1. Los modelos de las máquinas están en `src/maquinas.js`. El paisaje del horizonte, que sale al azar en cada misión, está en `src/horizonte.js`. El daño y la reparación (roces: nada; choques sin turbo: poco; con turbo: mucho) están en `src/danio.js`, y los autos y los pedazos en `src/autos.js`.

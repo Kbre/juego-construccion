@@ -35,7 +35,7 @@ const DEF = [
   { id: 'grua', name: 'Grúa móvil', model: Q.crane, mass: 3600, ride: 0.95, speed: 9, acc: 4.8, turn: 1, w: [[1.35, 3], [1.35, -3.3], [-1.35, 3], [-1.35, -3.3]],
     boxes: [[1.45, 0.5, 4.1, 0, 1.05, 0], [1.1, 0.7, 1.6, 0, 2.3, -1.4], [1.35, 0.92, 0.68, 0, 1.33, 3.55], [1.65, 0.35, 3.8, 0, 0.6, 0]], top: 3, home: [-21, 24, -2], crane: true, minR: 5.5, maxR: 18, slew: 0.6, slewA: 0.7, reachV: 4.5, cam: [25, 0.55],
     help: ['Clic: agarrar / soltar', 'Rueda: gancho arriba y abajo', 'Frená para desplegar la pluma'] },
-  { id: 'aplanadora', name: 'Aplanadora', model: Q.roller, mass: 2800, ride: 0.95, speed: 7, acc: 5.5, turn: 1.2, tank: true, w: [[1.2, 1.8], [1.05, -1.5], [-1.2, 1.8], [-1.05, -1.5]],
+  { id: 'aplanadora', name: 'Aplanadora', model: Q.roller, mass: 2800, ride: 0.95, speed: 7, acc: 5.5, turn: 1.2, w: [[1.2, 1.8], [1.05, -1.5], [-1.2, 1.8], [-1.05, -1.5]],
     boxes: [[1.4, 0.5, 2.6, 0, 0.95, 0], [0.72, 0.5, 1.4, 0, 1.55, -1.65], [0.95, 0.95, 0.85, 0, 2.65, -0.72]], top: 3.6, home: [17, 13, -2.2], cam: [14, 0.55],
     help: ['Pasá por arriba para alisar', 'Sirve para los últimos retoques'] },
 ];
@@ -227,6 +227,12 @@ function toque(pts, b) {
   }
   return best;
 }
+// ¿La pala toca algo que no sea tierra ni escombros?
+const PALA = [[0, 0.7], [-0.6, 0.6]]; // [altura desde el eje, radio]
+function palaToca(m, p) {
+  const pts = PALA.map(([y, r]) => [p.x, p.y + y, p.z, r]);
+  return ents.some((e) => e !== m && e.kind !== 'escombro' && (toque(pts, e.body) || e.body.shapes.some((s) => s.radius && pts.some(([x, y, z, r]) => Math.hypot(x - e.body.position.x, y - e.body.position.y, z - e.body.position.z) < s.radius + r))));
+}
 const pesados = (m) => ents.filter((e) => e.pesado && e !== m && !e.carrier && e.body.type === C.Body.DYNAMIC && Math.hypot(e.body.position.x - m.body.position.x, e.body.position.z - m.body.position.z) < 24);
 const hondo = (m, seg) => { const pts = muestras(seg); let p = 0; for (const e of pesados(m)) { const t = toque(pts, e.body); if (t) p = Math.max(p, t.pen); } return p; };
 function brazoPesado(m, old, pose, lines, dt) {
@@ -298,6 +304,7 @@ function bump(m, hit, speed) {
 
 /* ---------- Manejo ---------- */
 const up = new C.Vec3(), f = new C.Vec3(), s = new C.Vec3(), nn = new C.Vec3(), ax = new C.Vec3();
+const GIRO_TURBO = 1.8; // cuánto más rápido giran con turbo las que tienen orugas
 function drive(m) {
   if (m.fixed || m.tween) return;
   const b = m.body, { t, s: st, turbo } = m.input;
@@ -335,7 +342,7 @@ function drive(m) {
   if (t && Math.abs(turn) < 0.4) turn = 0.4 * t; // trabado contra algo: igual puede girar
   // Con orugas gira en el lugar; marcha atrás dobla como un auto: la cola va hacia el lado de la tecla
   const atras = t < 0 ? v < 0.5 : !t && v < -0.5;
-  const want = st * m.turn * (m.tracked ? (atras ? -1 : 1) : turn), wy = b.angularVelocity.dot(up);
+  const want = st * m.turn * (m.tracked ? (atras ? -1 : 1) * (turbo ? GIRO_TURBO : 1) : turn), wy = b.angularVelocity.dot(up);
   b.angularVelocity.addScaledVector(clamp(want - wy, -7 * DT, 7 * DT) * k, up, b.angularVelocity);
   m.yawRate = wy;
 }
@@ -518,6 +525,7 @@ function overBed(x, z) {
 }
 const bedCenter = () => byId.volcador.body.pointToWorldFrame(new C.Vec3(0, 0.5, -1));
 function excavate(m, aim, inp, dt, say) {
+  const chocar = () => { m.phase = 'subir'; m.pt = 0; audio.bad(); say('¡La pala chocó con algo! Probá en otro lado'); };
   const p = m.mdl, old = { ang: m.ang, rad: m.rad, h: m.h };
   let ax = aim && aim.x, az = aim && aim.z, ay = aim ? aim.y : 0;
   if (aim && m.bucketLoad > 0.1 && overBed(ax, az)) { const c = bedCenter(); ax = c.x; az = c.z; ay = c.y + 0.9; }
@@ -537,6 +545,7 @@ function excavate(m, aim, inp, dt, say) {
     if (inp && m.pt < 0.3) say('Mantené apretado el clic para cavar');
     m.phase = 'libre';
   }
+  if (m.phase === 'bajar' && palaToca(m, tp)) chocar();
   if (m.phase === 'bajar') {
     m.pt += dt; m.h -= 9 * dt; m.curl = to(m.curl, -1.6, 7 * dt);
     if (tp.y - 1.1 < gy - 0.25 || m.pt > 1.1) {
@@ -573,6 +582,7 @@ function excavate(m, aim, inp, dt, say) {
   };
   guardArm(m, old, pose, () => { p.boom.getWorldPosition(wa); p.stick.getWorldPosition(wb); p.bucket.getWorldPosition(wc); return blocked(m, wa, wb) || blocked(m, wb, wc); });
   brazoPesado(m, old, pose, () => { p.boom.getWorldPosition(wa); p.stick.getWorldPosition(wb); p.bucket.getWorldPosition(wc); return [[wa, wb, 0.4, 0.7], [wb, wc, 0.35, 0.6], [wc, wc, 0.7, 1]]; }, dt);
+  if (m.phase === 'bajar' && m.h > old.h - 2 * dt) chocar(); // el brazo se trabó contra algo y no pudo bajar
   p.boom.getWorldPosition(wa); p.stick.getWorldPosition(wb); p.bucket.getWorldPosition(wc);
   moveLimb(m.limbs[0], wa, wb); moveLimb(m.limbs[1], wb, wc);
   if (m.clankT > 0) m.clankT -= dt;
