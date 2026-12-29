@@ -35,7 +35,7 @@ const DEF = [
   { id: 'grua', name: 'Grúa móvil', model: Q.crane, mass: 3600, ride: 0.95, speed: 9, acc: 4.8, turn: 1, w: [[1.35, 3], [1.35, -3.3], [-1.35, 3], [-1.35, -3.3]],
     boxes: [[1.45, 0.5, 4.1, 0, 1.05, 0], [1.1, 0.7, 1.6, 0, 2.3, -1.4], [1.35, 0.92, 0.68, 0, 1.33, 3.55], [1.65, 0.35, 3.8, 0, 0.6, 0]], top: 3, home: [-21, 24, -2], crane: true, minR: 5.5, maxR: 18, slew: 0.6, slewA: 0.7, reachV: 4.5, cam: [25, 0.55],
     help: ['Clic: agarrar / soltar', 'Rueda: gancho arriba y abajo', 'Frená para desplegar la pluma'] },
-  { id: 'aplanadora', name: 'Aplanadora', model: Q.roller, mass: 2800, ride: 0.95, speed: 7, acc: 5.5, turn: 1.2, tank: true, w: [[1.2, 1.8], [1.05, -1.5], [-1.2, 1.8], [-1.05, -1.5]],
+  { id: 'aplanadora', name: 'Aplanadora', model: Q.roller, mass: 2800, ride: 0.95, speed: 7, acc: 5.5, turn: 1.2, w: [[1.2, 1.8], [1.05, -1.5], [-1.2, 1.8], [-1.05, -1.5]],
     boxes: [[1.4, 0.5, 2.6, 0, 0.95, 0], [0.72, 0.5, 1.4, 0, 1.55, -1.65], [0.95, 0.95, 0.85, 0, 2.65, -0.72]], top: 3.6, home: [17, 13, -2.2], cam: [14, 0.55],
     help: ['Pasá por arriba para alisar', 'Sirve para los últimos retoques'] },
 ];
@@ -304,7 +304,7 @@ function bump(m, hit, speed) {
 
 /* ---------- Manejo ---------- */
 const up = new C.Vec3(), f = new C.Vec3(), s = new C.Vec3(), nn = new C.Vec3(), ax = new C.Vec3();
-const GIRO_TURBO = 1.8; // cuánto más rápido giran con turbo las que giran en el lugar
+const GIRO_TURBO = 1.8; // cuánto más rápido giran con turbo las que tienen orugas
 function drive(m) {
   if (m.fixed || m.tween) return;
   const b = m.body, { t, s: st, turbo } = m.input;
