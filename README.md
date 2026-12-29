@@ -39,7 +39,7 @@ Lo que se termina queda en la ciudad.
 
 Jugando de a uno funcionan las dos columnas.
 
-**En el celular o la tablet** (un jugador, con la pantalla acostada): se maneja con la palanca, se apunta tocando la obra y se usa la máquina con el botón USAR. Los demás botones son turbo, subir y bajar, girar la cámara, zoom, bocina, salto y reparar.
+**En el celular o la tablet** (un jugador, con la pantalla acostada): se maneja con la palanca, se apunta tocando la obra y se usa la máquina con el botón USAR. Con dos dedos sobre la obra se mueve la cámara: arrastrar la gira, separarlos o juntarlos acerca o aleja. Los demás botones son turbo, subir y bajar, girar la cámara, zoom, bocina, salto y reparar.
 
 La grúa torre aguanta los golpes comunes. Con varios choques a turbo se cae y se desarma. Se vuelve a armar con T estando en ella, o con "Ordenar las máquinas" en el menú.
 

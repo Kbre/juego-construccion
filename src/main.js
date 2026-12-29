@@ -117,12 +117,14 @@ function soltar(i) { for (const s of [down, lanzado, hit]) for (const c of [...s
 addEventListener('blur', clearInput);
 document.addEventListener('visibilitychange', () => { if (document.hidden && st.started && !st.paused) pause(true); });
 addEventListener('contextmenu', (e) => e.preventDefault());
+const girarCamara = (p, dx, dy) => { p.yaw -= dx * 0.006; p.pitch = clamp(p.pitch + dy * 0.004, 0.12, 1.4); p.manual = 3; };
+const escalarZoom = (p, k) => { p.zoom = clamp(p.zoom * k, 0.6, 1.9); };
 function escucharMouse() {
 cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); mouse.x = e.clientX; mouse.y = e.clientY; if (e.button === 0) { mouse.l = mouse.click = true; players[0].keysAim = false; } else mouse.r = true; });
 cv.addEventListener('pointerup', (e) => { if (e.button === 0) mouse.l = false; else mouse.r = false; });
 cv.addEventListener('pointermove', (e) => {
   const p = players[0];
-  if (mouse.r) { p.yaw -= (e.clientX - mouse.x) * 0.006; p.pitch = clamp(p.pitch + (e.clientY - mouse.y) * 0.004, 0.12, 1.4); p.manual = 3; congelar(p); }
+  if (mouse.r) { girarCamara(p, e.clientX - mouse.x, e.clientY - mouse.y); congelar(p); }
   else {
     const d = Math.abs(e.clientX - mouse.x) + Math.abs(e.clientY - mouse.y);
     if (d > 2) p.keysAim = false;
@@ -133,8 +135,14 @@ cv.addEventListener('pointermove', (e) => {
 }
 if (TACTIL) {
   mouse.x = innerWidth / 2; mouse.y = innerHeight / 2;
-  iniciarTactil({ cv, down, hit, apuntar(x, y) { const p = players[0]; mouse.x = x; mouse.y = y; p.keysAim = p.quieto = false; p.pausa = 0; p.toque = null; } });
-  players[0].guia.onclick = () => { players[0].buscar = 1.6; };
+  const p = players[0];
+  iniciarTactil({
+    cv, down, hit,
+    apuntar(x, y) { mouse.x = x; mouse.y = y; p.keysAim = p.quieto = false; p.pausa = 0; p.toque = null; },
+    recordar() { const { x, y } = mouse, { toque, quieto } = p; return () => { mouse.x = x; mouse.y = y; p.toque = toque; p.quieto = quieto; }; },
+    moverCamara(dx, dy, k) { girarCamara(p, dx, dy); escalarZoom(p, k); },
+  });
+  p.guia.onclick = () => { p.buscar = 1.6; };
 } else escucharMouse();
 cv.addEventListener('wheel', (e) => { e.preventDefault(); mouse.wheel -= Math.sign(e.deltaY); }, { passive: false });
 const ax = (a, b) => (down.has(a) ? 1 : 0) - (down.has(b) ? 1 : 0), any = (...k) => k.some((c) => down.has(c)), hits = (...k) => k.some((c) => hit.has(c));
@@ -156,7 +164,7 @@ function readInput(dt) {
   I.t = clamp(ax('KeyW', 'KeyS') + (solo ? ax('ArrowUp', 'ArrowDown') : 0), -1, 1);
   I.s = clamp(ax('KeyA', 'KeyD') + (solo ? ax('ArrowLeft', 'ArrowRight') : 0), -1, 1);
   I.lift = ax('KeyR', 'KeyF');
-  if (mouse.wheel) { if (a.m.crane || a.m.id === 'excavadora') a.wl = clamp((a.wl || 0) + mouse.wheel * 0.09, -0.4, 0.4); else a.zoom = clamp(a.zoom * (1 - mouse.wheel * 0.08), 0.6, 1.9); }
+  if (mouse.wheel) { if (a.m.crane || a.m.id === 'excavadora') a.wl = clamp((a.wl || 0) + mouse.wheel * 0.09, -0.4, 0.4); else escalarZoom(a, 1 - mouse.wheel * 0.08); }
   if (a.wl) { I.lift += Math.sign(a.wl) * 1.4; a.wl = Math.abs(a.wl) <= dt ? 0 : a.wl - Math.sign(a.wl) * dt; }
   I.hold = mouse.l || (solo && down.has('KeyP')); I.click = mouse.click || (solo && hits('KeyP')); 
   // Turbo de las flechas: Shift derecho. Espacio queda solo para WASD: muchos teclados no leen Espacio + ↑ + ←
