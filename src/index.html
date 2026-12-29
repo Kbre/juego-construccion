@@ -60,13 +60,23 @@ kbd{font:inherit;font-weight:900;background:#e3e7ea;border-radius:5px;padding:0 
 .dos .toast{top:48%}
 #mis2{display:none}.dos #mis2{display:block;left:calc(50% + 14px)}.dos :is(#mis,#mis2) li{font-size:13px}.dos :is(#mis,#mis2) ol{gap:4px}
 .split #menuB{right:240px}
-@media(max-width:1200px){.dos #mis2{top:66px}}
+@media(max-width:1240px){.dos #mis2{top:66px}}
 :is(#mis,#mis2).lar li{font-size:13px}:is(#mis,#mis2).lar ol{gap:4px}
 .keys{display:grid;grid-template-columns:1fr 1fr;gap:8px 32px;margin-top:18px;font-size:15px;line-height:1.75}
 .keys h3{font-weight:900;font-size:17px}
 @media(max-width:700px){.mapa{grid-template-columns:1fr}.keys{grid-template-columns:1fr}:is(#mis,#mis2){width:210px}#bar button{width:46px;height:46px}}
 @media(max-width:1000px){body:not(.split) .hint{left:calc(50% + 100px);max-width:40%;font-size:16px}body:not(.split) .toast{left:calc(50% + 100px);font-size:20px}}
 @media(max-height:640px){.info{font-size:12px;bottom:88px}#bar button{height:54px;width:64px}}
+.ic{flex:none;width:1.35em;height:1.35em;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+:is(.big,#menuB,#mZ){display:inline-flex;align-items:center;gap:.5em}
+#menu .pan{width:min(760px,100%)}
+#cont{display:flex;justify-content:center;width:calc(100% - 56px);margin-top:18px;font-size:24px}
+.ops{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:14px}
+.ops .big{padding:11px 14px;text-align:left;line-height:1.15}.ops .ic{width:28px;height:28px}
+.ops em{display:block;font-style:normal;font-size:13px;color:#187a3e}.ops .no em{color:#69737c}
+#menu h2{font-size:16px;font-weight:900;margin-top:20px}#menu h2+.ops{margin-top:8px}
+#mZ{margin-top:18px;padding:8px 0;background:none;color:#b3261e;font-weight:900;font-size:14px}
+@media(max-height:480px){#menu .pan{padding-bottom:6px}#menu .pan::before{height:10px}#menu .pan h1{font-size:28px;margin-top:10px}#cont{margin-top:8px;padding:10px;font-size:20px}.ops{gap:10px;margin-top:12px}.ops .big{padding:8px 12px;font-size:15px}#menu h2{font-size:14px;margin-top:12px}#menu h2+.ops{margin-top:5px}#mZ{margin-top:8px}}
 /* Celular y tablet */
 #tactil,.tac,#girar{display:none}
 .tactil #tactil{display:block}
@@ -77,7 +87,7 @@ kbd{font:inherit;font-weight:900;background:#e3e7ea;border-radius:5px;padding:0 
 .tactil :is(canvas,#ui){touch-action:none}
 .tactil #mis{left:var(--iz);top:8px;width:186px;padding:8px 10px}.tactil #mis h2{font-size:14px;margin-bottom:4px}
 .tactil #mis li{font-size:13px}.tactil #mis li:not(.now){display:none}
-.tactil #menuB{right:var(--de);top:8px}
+.tactil #menuB{right:var(--de);top:8px;padding:10px 22px;font-size:18px}.tactil #menuB span{display:none}
 .tactil .info{right:calc(var(--de) + 88px);top:8px;bottom:auto;width:132px;padding:6px 10px;font-size:11px;line-height:1.2}
 .tactil .info h3{font-size:13px}.tactil .g{height:8px;margin:3px 0}
 body.tactil .hint{left:calc(var(--iz) + 194px);right:calc(var(--de) + 228px);top:8px;transform:none;max-width:none;font-size:14px;padding:8px 10px}
@@ -100,23 +110,27 @@ body:not(.alza) #tactil :is([data-tecla=KeyR],[data-tecla=KeyF]){display:none}
 #tactil [data-tecla=KeyT]{right:var(--de)}#tactil [data-tecla=KeyX]{right:calc(var(--de) + 44px)}#tactil [data-tecla=KeyH]{right:calc(var(--de) + 88px)}#tactil [data-tecla=KeyC]{right:calc(var(--de) + 132px)}
 @media(orientation:portrait){.tactil #girar{display:grid;place-content:center;position:fixed;inset:0;z-index:9;background:var(--y);font-size:26px;font-weight:900;text-align:center;padding:24px}}
 </style></head><body>
+<svg hidden><symbol id="i-jugar" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></symbol><symbol id="i-pausa" viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" stroke="none"/></symbol><symbol id="i-mapa" viewBox="0 0 24 24"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5L15 20l-6-2.5L3 20zM9 4v13.5M15 6.5V20"/></symbol><symbol id="i-reiniciar" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.5-5.600M4 4v5h5"/></symbol><symbol id="i-ordenar" viewBox="0 0 24 24"><path d="M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z"/></symbol><symbol id="i-uno" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20c.6-4.3 3.600-6 7.5-6s6.900 1.700 7.5 6"/></symbol><symbol id="i-dos" viewBox="0 0 24 24"><circle cx="8.5" cy="8.5" r="3.3"/><path d="M2.5 19.5c.5-3.8 2.8-5.3 6-5.3s5.5 1.5 6 5.3M15 5.5a3.3 3.3 0 0 1 0 6M17.5 14.8c2.3.6 3.600 2.200 4 4.700"/></symbol><symbol id="i-sonido" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path d="M15.5 9a4.200 4.200 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></symbol><symbol id="i-mudo" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></symbol><symbol id="i-graficos" viewBox="0 0 24 24"><path d="M3 5h18v11.5H3zM8.5 20h7M12 16.5V20"/></symbol><symbol id="i-luna" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></symbol><symbol id="i-borrar" viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4h5v3M6 7l1 13h10l1-13M10 11v5.5M14 11v5.5"/></symbol><symbol id="i-feliz" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8 14c1 1.8 2.400 2.5 4 2.5s3-.7 4-2.5M9 9v.5M15 9v.5"/></symbol><symbol id="i-atras" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol></svg>
 <div id="ui"><div id="div"></div>
 <div class="hud p1"><div class="hint"></div><div class="toast" role="status"></div><div class="guia"><i>➜</i><span><kbd>V</kbd> mirar</span></div><div class="info card"></div></div>
 <div class="hud p2"><div class="hint"></div><div class="toast" role="status"></div><div class="guia"><i>➜</i><span><kbd>,</kbd> mirar</span></div><div class="info card"></div></div>
 <div id="mis" class="card"><h2></h2><ol></ol><button id="next">Siguiente misión</button></div>
 <div id="mis2" class="card"><h2></h2><ol></ol></div>
-<button id="menuB" class="card">Menú</button><div id="bar" class="card"></div>
+<button id="menuB" class="card" aria-label="Menú"><svg class="ic" aria-hidden="true"><use href="#i-pausa"/></svg><span>Menú</span></button><div id="bar" class="card"></div>
 <div id="tactil"><div id="palanca"><i></i></div><button data-tecla="KeyQ" aria-label="Girar la cámara a la izquierda">⟲</button><button data-tecla="KeyE" aria-label="Girar la cámara a la derecha">⟳</button><button data-tecla="KeyP" aria-label="Usar la máquina">USAR</button><button data-tecla="Space" aria-label="Turbo">🚀</button><button data-tecla="KeyR" aria-label="Subir">▲</button><button data-tecla="KeyF" aria-label="Bajar">▼</button><button data-tecla="KeyT" aria-label="Enderezar o reparar" class="ch">🔧</button><button data-tecla="KeyX" aria-label="Saltar" class="ch">🦘</button><button data-tecla="KeyH" aria-label="Bocina" class="ch">📣</button><button data-tecla="KeyC" aria-label="Acercar o alejar" class="ch">🔍</button></div></div>
 <div id="girar">Girá el celular para jugar</div>
 <div id="start" class="ov on"><div class="pan card"><h1>¡Manos a la obra!</h1>
 <p>Nivelá el terreno, llená los bloques de cemento y construí edificios con la grúa. O hacé locuras: levantá la excavadora y soltala desde bien alto.</p>
-<div class="row"><button class="big" data-p="1">1 jugador</button><button class="big" data-p="2">2 jugadores</button></div>
+<div class="row"><button class="big" data-p="1"><svg class="ic" aria-hidden="true"><use href="#i-uno"/></svg><span>1 jugador</span></button><button class="big" data-p="2"><svg class="ic" aria-hidden="true"><use href="#i-dos"/></svg><span>2 jugadores</span></button></div>
 <div class="keys"><div><h3>Jugador 1</h3><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> manejar<br><b>Mouse</b> apuntar, <b>clic</b> usar la máquina<br><b>Rueda</b> o <kbd>R</kbd> <kbd>F</kbd> subir y bajar<br><b>Clic derecho</b> o <kbd>Q</kbd> <kbd>E</kbd> girar la cámara, <kbd>V</kbd> mirar el objetivo<br><kbd>1</kbd> a <kbd>7</kbd> cambiar de máquina<br><kbd>Espacio</kbd>, <kbd>Shift</kbd> o dos toques a <kbd>W</kbd> turbo, <kbd>X</kbd> saltar, <kbd>H</kbd> bocina, <kbd>T</kbd> enderezar o reparar</div>
 <div><h3>Jugador 2 (o vos, si jugás solo)</h3><b>Flechas</b> manejar<br><kbd>I</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> apuntar, <kbd>P</kbd> usar la máquina<br><kbd>Re Pág</kbd> <kbd>Av Pág</kbd> subir y bajar<br><kbd>M</kbd> cambiar de máquina, <kbd>,</kbd> mirar el objetivo<br><kbd>Shift</kbd> derecho o dos toques a <kbd>↑</kbd> turbo, <kbd>.</kbd> saltar, <kbd>N</kbd> bocina, <kbd>B</kbd> enderezar o reparar</div></div>
 <div class="keys tac"><div><h3>Manejar</h3><b>Palanca</b> manejar la máquina<br>🚀 turbo, 🦘 saltar, 📣 bocina<br>🔧 enderezar o reparar</div>
 <div><h3>Usar la máquina</h3><b>Tocá la obra</b> para apuntar y después <b>USAR</b><br>▲ ▼ subir y bajar el brazo o el gancho<br><b>Dos dedos</b> girar la cámara y acercar o alejar (o ⟲ ⟳ 🔍)</div></div></div></div>
-<div id="menu" class="ov"><div class="pan card"><h1>Pausa</h1><div class="row"><button class="big" id="cont">Seguir jugando</button><button class="big" id="mE">Elegir misión</button></div>
-<div class="row"><button class="big s" id="mP"></button><button class="big s" id="mS"></button><button class="big s" id="mL"></button><button class="big s" id="mQ"></button><button class="big s" id="mH">Ordenar las máquinas</button><button class="big s" id="mR">Empezar esta misión de nuevo</button><button class="big s" id="mZ">Borrar el progreso</button></div></div></div>
-<div id="mapa" class="ov"><div class="pan card"><h1>Elegí una misión</h1><div id="lista" class="mapa"></div><div class="row"><button class="big s" id="mV">Atrás</button></div></div></div>
-<div id="win" class="ov"><div class="pan card"><h1>¡Misión cumplida!</h1><p id="winT"></p><div class="row"><button class="big" id="wN">Siguiente misión</button><button class="big s" id="wE">Elegir misión</button><button class="big s" id="wF">Quedarme a jugar</button></div></div></div>
+<div id="menu" class="ov"><div class="pan card"><h1>Pausa</h1>
+<button class="big" id="cont"><svg class="ic" aria-hidden="true"><use href="#i-jugar"/></svg><span>Seguir jugando</span></button>
+<div class="ops"><button class="big s" id="mE"><svg class="ic" aria-hidden="true"><use href="#i-mapa"/></svg><span>Elegir misión</span></button><button class="big s" id="mR"><svg class="ic" aria-hidden="true"><use href="#i-reiniciar"/></svg><span>Empezar de nuevo</span></button><button class="big s" id="mH"><svg class="ic" aria-hidden="true"><use href="#i-ordenar"/></svg><span>Ordenar las máquinas</span></button><button class="big s" id="mP"><svg class="ic" aria-hidden="true"><use href="#i-dos"/></svg><span></span></button></div>
+<h2>Ajustes</h2><div class="ops"><button class="big s" id="mS"><svg class="ic" aria-hidden="true"><use href="#i-sonido"/></svg><span>Sonido<em></em></span></button><button class="big s" id="mQ"><svg class="ic" aria-hidden="true"><use href="#i-graficos"/></svg><span>Gráficos<em></em></span></button><button class="big s" id="mL"><svg class="ic" aria-hidden="true"><use href="#i-luna"/></svg><span>Gravedad<em></em></span></button></div>
+<button class="" id="mZ"><svg class="ic" aria-hidden="true"><use href="#i-borrar"/></svg><span>Borrar el progreso</span></button></div></div>
+<div id="mapa" class="ov"><div class="pan card"><h1>Elegí una misión</h1><div id="lista" class="mapa"></div><div class="row"><button class="big s" id="mV"><svg class="ic" aria-hidden="true"><use href="#i-atras"/></svg><span>Atrás</span></button></div></div></div>
+<div id="win" class="ov"><div class="pan card"><h1>¡Misión cumplida!</h1><p id="winT"></p><div class="row"><button class="big" id="wN"><svg class="ic" aria-hidden="true"><use href="#i-jugar"/></svg><span>Siguiente misión</span></button><button class="big s" id="wE"><svg class="ic" aria-hidden="true"><use href="#i-mapa"/></svg><span>Elegir misión</span></button><button class="big s" id="wF"><svg class="ic" aria-hidden="true"><use href="#i-feliz"/></svg><span>Quedarme a jugar</span></button></div></div></div>
 <script>/*JUEGO*/</script></body></html>

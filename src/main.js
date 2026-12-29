@@ -301,9 +301,12 @@ function updateUI(dt) {
     if (g) { p.info.querySelector('.gt').textContent = g[0]; p.info.querySelector('.g i').style.width = clamp(g[1], 0, 1) * 100 + '%'; }
   }
 }
+const rotulo = (id, texto, icono) => { $(id + ' span').textContent = texto; if (icono) $(id + ' use').setAttribute('href', '#i-' + icono); };
+const ajuste = (id, valor, activo) => { $(id + ' em').textContent = valor; $(id).classList.toggle('no', !activo); };
 function menuText() {
-  $('#mP').textContent = st.n === 1 ? 'Sumar otro jugador' : 'Jugar de a uno'; $('#mS').textContent = 'Sonido: ' + (audio.on ? 'sí' : 'no');
-  $('#mL').textContent = 'Gravedad lunar: ' + (st.moon ? 'sí' : 'no'); $('#mQ').textContent = 'Gráficos: ' + (Q.mode === 'auto' ? 'automáticos' : ['livianos', 'medios', 'altos'][Q.lv]);
+  rotulo('#mP', ...(st.n === 1 ? ['Sumar otro jugador', 'dos'] : ['Jugar de a uno', 'uno']));
+  ajuste('#mS', audio.on ? 'Prendido' : 'Apagado', audio.on); $('#mS use').setAttribute('href', audio.on ? '#i-sonido' : '#i-mudo');
+  ajuste('#mL', st.moon ? 'Lunar' : 'Normal', st.moon); ajuste('#mQ', Q.mode === 'auto' ? 'Automáticos' : ['Livianos', 'Medios', 'Altos'][Q.lv], true);
 }
 function pause(v) { if (!v) congelarTodo(); st.paused = v; clearInput(); $('#menu').classList.toggle('on', v); menuText(); [0, 1].forEach((i) => audio.engine(i, false, 0)); if (!v) { $('#win').classList.remove('on'); $('#mapa').classList.remove('on'); } }
 document.querySelectorAll('#start [data-p]').forEach((b) => { b.onclick = () => { audio.start(); if (TACTIL) pantallaCompleta(); b.blur(); st.elegidos = +b.dataset.p; $('#start').classList.remove('on'); verMapa(); }; });
@@ -317,7 +320,7 @@ function verMapa() {
     return `<button class="mi ${ok ? 'ok' : abierta ? 'ab' : 'no'}${i === progreso.max && !ok ? ' sig' : ''}" data-k="${i}" ${abierta ? '' : 'disabled'}><b class="nu">${abierta ? i : '<i class="ca"></i>'}</b><span><b>${o.name}</b><em>${o.txt}</em><u>${estado}</u></span></button>`;
   }).join('');
   $('#lista').querySelectorAll('button').forEach((b) => { b.onclick = () => elegir(+b.dataset.k); });
-  $('#mV').textContent = st.started ? 'Volver al juego' : 'Atrás';
+  rotulo('#mV', ...(st.started ? ['Volver al juego', 'jugar'] : ['Atrás', 'atras']));
   st.paused = true; clearInput(); $('#mapa').classList.add('on');
 }
 function elegir(k) {
@@ -341,7 +344,7 @@ $('#mH').onclick = () => { machines.forEach(sendHome); pause(false); };
 $('#mR').onclick = () => { startObra(obra.n); pause(false); asignar(); };
 let borrar = 0;
 $('#mZ').onclick = () => {
-  if (Date.now() - borrar > 4000) { borrar = Date.now(); $('#mZ').textContent = '¿Seguro? Tocá otra vez'; setTimeout(() => { $('#mZ').textContent = 'Borrar el progreso'; }, 4000); return; }
+  if (Date.now() - borrar > 4000) { borrar = Date.now(); rotulo('#mZ', '¿Seguro? Tocá otra vez'); setTimeout(() => { rotulo('#mZ', 'Borrar el progreso'); }, 4000); return; }
   try { localStorage.removeItem('progreso'); localStorage.removeItem('obra'); } catch { /* sin guardado */ }
   location.reload();
 };
@@ -349,7 +352,7 @@ const next = () => { if (obra.n >= ULTIMA) return verMapa(); jugarObra(obra.n + 
 $('#next').onclick = (e) => { e.currentTarget.blur(); next(); }; $('#wN').onclick = next; $('#wF').onclick = () => { $('#win').classList.remove('on'); st.paused = false; clearInput(); congelarTodo(); };
 obra.onDone = () => { if (!obra.done) return; const fin = obra.n >= ULTIMA, s = OBRAS[obra.n + 1];
   $('#winT').textContent = (obra.n ? `${obra.def.name}: ${obra.def.puente ? 'el puente aguantó' : 'edificio terminado'}. Va a quedar en tu ciudad. ` : st.n === 2 ? 'Ya saben usar todas las máquinas. ' : 'Ya sabés usar todas las máquinas. ') + (fin ? '¡Completaste todas las misiones! Podés repetir la que quieras.' : `Se desbloqueó la misión ${obra.n + 1}: ${s.name}.`);
-  $('#wN').textContent = fin ? 'Ver las misiones' : 'Siguiente misión'; $('#wE').style.display = fin ? 'none' : ''; st.paused = true; clearInput(); $('#win').classList.add('on'); };
+  rotulo('#wN', ...(fin ? ['Ver las misiones', 'mapa'] : ['Siguiente misión', 'jugar'])); $('#wE').style.display = fin ? 'none' : ''; st.paused = true; clearInput(); $('#win').classList.add('on'); };
 
 /* ---------- Bucle ---------- */
 const pv = new THREE.Vector3();
