@@ -54,11 +54,13 @@ class Player {
     this.off = m.fixed ? { x: 12, z: 8 } : { x: 0, z: 0 };
     if (!m.fixed) { const h = heading(m.body), d = m.id === 'cemento' ? -7 : 7; this.off = { x: Math.sin(h) * d, z: Math.cos(h) * d }; }
     this.quieto = true; this.mov = 0; this.pausa = 0; // el brazo no se mueve hasta que se apunte de nuevo
-    this.infoKey = ''; drawBar();
+    this.toque = null; this.infoKey = ''; drawBar();
   }
 }
 // Al mover la cámara el brazo se queda quieto: vuelve a seguir al mouse cuando se lo mueve, pasado 1 segundo
 const congelar = (p) => { if (!p.keysAim) { p.quieto = true; p.mov = 0; p.pausa = 1; } };
+// Con el dedo se recuerda el lugar de la obra que se tocó: mover la cámara no cambia adónde se apunta ni frena el brazo
+const congelarPorCamara = (p) => { if (!TACTIL) congelar(p); };
 const players = [new Player(0), new Player(1)];
 const active = () => players.slice(0, st.n);
 // Lo mismo cada vez que la pantalla cambia sola y el mouse queda apuntando a otro lado sin querer: menús, misiones, ventana, máquina recuperada
@@ -131,7 +133,7 @@ cv.addEventListener('pointermove', (e) => {
 }
 if (TACTIL) {
   mouse.x = innerWidth / 2; mouse.y = innerHeight / 2;
-  iniciarTactil({ cv, down, hit, apuntar(x, y) { const p = players[0]; mouse.x = x; mouse.y = y; p.keysAim = p.quieto = false; p.pausa = 0; } });
+  iniciarTactil({ cv, down, hit, apuntar(x, y) { const p = players[0]; mouse.x = x; mouse.y = y; p.keysAim = p.quieto = false; p.pausa = 0; p.toque = null; } });
   players[0].guia.onclick = () => { players[0].buscar = 1.6; };
 } else escucharMouse();
 cv.addEventListener('wheel', (e) => { e.preventDefault(); mouse.wheel -= Math.sign(e.deltaY); }, { passive: false });
@@ -160,7 +162,7 @@ function readInput(dt) {
   // Turbo de las flechas: Shift derecho. Espacio queda solo para WASD: muchos teclados no leen Espacio + ↑ + ←
   const turboF = any('ShiftRight', 'Enter') || lanzado.has('ArrowUp') || lanzado.has('ArrowDown'), flechas = any('ArrowUp', 'ArrowDown') && !any('KeyW', 'KeyS');
   I.turbo = (!(solo && flechas) && any('Space', 'ShiftLeft')) || lanzado.has('KeyW') || lanzado.has('KeyS') || (solo && turboF);
-  const cy = ax('KeyQ', 'KeyE'); if (cy) { a.yaw += cy * 1.9 * dt; a.manual = 3; congelar(a); }
+  const cy = ax('KeyQ', 'KeyE'); if (cy) { a.yaw += cy * 1.9 * dt; a.manual = 3; congelarPorCamara(a); }
   if (I.click) a.quieto = false;
   if (solo) two(a, I);
   for (let i = 0; i < 7; i++) if (hits('Digit' + (i + 1), 'Numpad' + (i + 1))) a.take(machines[i]);
@@ -169,7 +171,7 @@ function readInput(dt) {
   if (hits('KeyH') || (solo && hits('KeyN'))) audio.horn();
   if (hits('KeyT') || (solo && hits('KeyB'))) { arreglar(a.m); congelar(a); }
   if (hits('KeyX') || (solo && hits('Period'))) jump(a.m);
-  if (hits('KeyC')) { congelar(a); a.zoom = a.zoom < 0.9 ? 1 : a.zoom < 1.2 ? 1.5 : 0.65; }
+  if (hits('KeyC')) { congelarPorCamara(a); a.zoom = a.zoom < 0.9 ? 1 : a.zoom < 1.2 ? 1.5 : 0.65; }
   if (hits('KeyG')) moon();
   if (!solo) {
     const J = b.inp;
@@ -191,7 +193,7 @@ function updateCam(p, dt) {
   p.manual -= dt;
   if (!m.fixed && Math.abs(m.v) > 0.7 && p.manual < 0 && m.body.quaternion.vmult(C.Vec3.UNIT_Y).y > 0.4) p.yaw += clamp(wrap(heading(m.body) - p.yaw) * 1.8, -1.6, 1.6) * dt;
   // V (o coma): la cámara gira sola hacia el objetivo
-  if (p.buscar > 0 || down.has(p.i ? 'Comma' : 'KeyV') || (st.n === 1 && down.has('Comma'))) { p.buscar = (p.buscar || 0) - dt; const y = haciaObjetivo(p); if (y !== null) { congelar(p); p.yaw += clamp(wrap(y - p.yaw) * 4, -2.6, 2.6) * dt; p.manual = Math.max(p.manual, 1.5); } }
+  if (p.buscar > 0 || down.has(p.i ? 'Comma' : 'KeyV') || (st.n === 1 && down.has('Comma'))) { p.buscar = (p.buscar || 0) - dt; const y = haciaObjetivo(p); if (y !== null) { congelarPorCamara(p); p.yaw += clamp(wrap(y - p.yaw) * 4, -2.6, 2.6) * dt; p.manual = Math.max(p.manual, 1.5); } }
   v3.set(b.x, b.y + 1.5, b.z);
   if (m.fixed) v3.set(9, 2.5, -4);
   if (m.crane) v3.lerp(m.hook, m.fixed ? 0.22 : 0.3);
@@ -210,10 +212,14 @@ function updateAim(p) {
   if (m.cargo) skip.push(m.cargo.body);
   if (p.keysAim) { const b = m.body.position; O.set(b.x + p.off.x, 60, b.z + p.off.z); dir.set(0, -1, 0); if (!m.fixed) skip.push(byId.torre.body); }
   else {
-    dir.set(((clamp(mouse.x, p.vx, p.vx + p.w) - p.vx) / p.w) * 2 - 1, -(mouse.y / vh) * 2 + 1, 0.5).unproject(p.cam).sub(p.cam.position).normalize(); O.copy(p.cam.position);
+    if (p.toque) { O.copy(p.toque.desde); dir.copy(p.toque.hacia); }
+    else { dir.set(((clamp(mouse.x, p.vx, p.vx + p.w) - p.vx) / p.w) * 2 - 1, -(mouse.y / vh) * 2 + 1, 0.5).unproject(p.cam).sub(p.cam.position).normalize(); O.copy(p.cam.position); }
     if (!m.fixed) skip.push(byId.torre.body);
   }
   castAim(O, dir, skip, p.aim);
+  // El lugar queda fijo aunque se levante lo que había ahí; solo se actualiza qué objeto hay
+  if (p.toque) { p.aim.x = p.toque.x; p.aim.z = p.toque.z; }
+  else if (TACTIL) p.toque = { desde: O.clone(), hacia: dir.clone(), x: p.aim.x, z: p.aim.z };
   p.ring.visible = m.id !== 'topadora' && m.id !== 'volcador' && m.id !== 'aplanadora';
   const e = p.aim.ent, t = m.id === 'cemento' ? m.target : m.crane && !m.cargo && e && !e.fixed && !e.slot && e.body.type === C.Body.DYNAMIC ? e : null;
   // Aro verde y grande: desde acá la herramienta funciona sobre ese objeto
@@ -406,6 +412,6 @@ buildScenery(); iniciarDanio(); loadCity(); startObra(Math.min(progreso.ult, pro
 if (!players[0].m) players[0].take(byId.excavadora, true);
 $('#ui').style.visibility = 'hidden'; players[1].ring.visible = false;
 machines.forEach((m) => updateMachine(m, null, 0.016)); syncMeshes(0);
-applyQ(); addEventListener('resize', () => { resize(); congelarTodo(); });
+applyQ(); addEventListener('resize', () => { resize(); if (!TACTIL) congelarTodo(); });
 requestAnimationFrame(loop);
 window.__juego = { tick, render, players, machines, byId, obra, ents, terrain, down, hit, mouse, st, steps, hint, setPlayers, Q, renderer, next, hooks, elegir, verMapa, progreso, leccion, scene, sortear, rotos, G, arreglar };
