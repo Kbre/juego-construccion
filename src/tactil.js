@@ -5,7 +5,7 @@ const ZONA_MUERTA = 0.35, DIRECCIONES = ['KeyW', 'KeyS', 'KeyA', 'KeyD'];
 const ESPERA_GESTO = 300; // milisegundos entre el primer dedo y el segundo para que cuente como un solo gesto
 
 // Las ayudas hablan de clics y teclas: en el celular se usan los botones
-export const conDedo = (t) => t.replace(/Hacé clic/g, 'Tocá USAR').replace(/hacé clic/g, 'tocá USAR').replace(/antené (el )?clic/g, 'antené USAR').replace(/tecla (\d)/g, 'botón $1');
+export const conDedo = (t) => t.replace(/Hacé clic/g, 'Tocá USAR').replace(/hacé clic/g, 'tocá USAR').replace(/antené (apretado )?(el )?clic/g, 'antené USAR').replace(/tecla (\d)/g, 'botón $1');
 
 function boton(el, down, hit) {
   const c = el.dataset.tecla, soltar = () => { down.delete(c); el.classList.remove('on'); };

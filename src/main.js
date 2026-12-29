@@ -32,17 +32,18 @@ let vw = 1, vh = 1;
 function resize() { vw = innerWidth || 1280; vh = innerHeight || 720; renderer.setSize(vw, vh, false); layout(); }
 
 /* ---------- Jugadores ---------- */
-const st = { started: false, paused: true, n: 1, moon: false };
+const st = { started: false, paused: true, n: 1, moon: false, mouse: 1 }; // mouse: de a dos, qué jugador lo usa (1 = el de la derecha)
+try { if (localStorage.getItem('mouse') === '0') st.mouse = 0; } catch { /* sin guardado */ }
 class Player {
   constructor(i) {
     this.i = i; this.cam = new THREE.PerspectiveCamera(50, 1, 0.3, 380); this.yaw = 0; this.pitch = 0.55; this.zoom = 1; this.manual = 0;
-    this.focus = new THREE.Vector3(); this.aim = { x: 0, y: 0, z: 0, ent: null }; this.off = { x: 0, z: 6 }; this.keysAim = i === 1;
+    this.focus = new THREE.Vector3(); this.aim = { x: 0, y: 0, z: 0, ent: null }; this.off = { x: 0, z: 6 }; this.keysAim = false;
     this.inp = { t: 0, s: 0, lift: 0, hold: false, click: false, turbo: false };
     this.el = $('.p' + (i + 1)); this.hintEl = this.el.querySelector('.hint'); this.toastEl = this.el.querySelector('.toast'); this.info = this.el.querySelector('.info'); this.guia = this.el.querySelector('.guia');
     const ring = (this.ring = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.1, 6, 28), new THREE.MeshBasicMaterial({ color: i ? '#38d0f2' : '#ffe14d', depthTest: false, transparent: true, opacity: 0.9 })));
     ring.rotation.x = Math.PI / 2; ring.renderOrder = 9; scene.add(ring);
   }
-  say(t) { this.toastEl.textContent = t; this.toastEl.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => this.toastEl.classList.remove('on'), 2300); }
+  say(t) { this.toastEl.textContent = traducir(this, t); this.toastEl.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => this.toastEl.classList.remove('on'), 2300); }
   // En la misión 0 cada uno tiene su máquina asignada y no puede cambiar
   take(m, forzar) {
     if (!m || m === this.m) return;
@@ -63,6 +64,7 @@ const congelar = (p) => { if (!p.keysAim) { p.quieto = true; p.mov = 0; p.pausa 
 const congelarPorCamara = (p) => { if (!TACTIL) congelar(p); };
 const players = [new Player(0), new Player(1)];
 const active = () => players.slice(0, st.n);
+const delMouse = () => players[st.n === 2 ? st.mouse : 0];
 // Lo mismo cada vez que la pantalla cambia sola y el mouse queda apuntando a otro lado sin querer: menús, misiones, ventana, máquina recuperada
 const congelarTodo = () => players.forEach(congelar);
 const recuperada = (p) => { const mal = !!p.m && !!(p.m.rota || p.m.fallen); if (p.mal === p.m && !mal && p.m) congelar(p); p.mal = mal ? p.m : null; };
@@ -81,11 +83,15 @@ function asignar(i) {
 }
 // Suelta las teclas del que cambia, para que la máquina nueva no salga andando; el otro sigue como venía
 hooks.leccion = (i) => { if (i === undefined || st.n === 1) clearInput(); else soltar(i); asignar(i); };
+// El que tiene el mouse apunta con él; de a dos, el otro apunta con I J K L
+function repartirMouse() { delMouse().keysAim = false; if (st.n === 2) aPuntoDeTeclas(players[1 - st.mouse]); congelarTodo(); }
+function pasarMouse() { st.mouse = 1 - st.mouse; try { localStorage.setItem('mouse', st.mouse); } catch { /* sin guardado */ } repartirMouse(); menuText(); }
 function setPlayers(n) {
   st.n = n;
   if (n === 2 && !players[1].m) players[1].take([byId.volcador, byId.topadora, byId.torre].find((m) => !m.player), true);
   if (n === 1 && players[1].m) { players[1].m.player = null; players[1].m = null; }
   alumnos(n); asignar();
+  repartirMouse();
   document.body.classList.toggle('split', n === 2); resize(); congelarTodo(); drawBar();
 }
 function layout() {
@@ -112,18 +118,19 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => { if (e.key === 'Shift' && !e.shiftKey) { down.delete('ShiftLeft'); down.delete('ShiftRight'); } down.delete(e.code); lanzado.delete(e.code); });
 const clearInput = () => { down.clear(); lanzado.clear(); hit.clear(); mouse.l = mouse.r = mouse.click = false; };
-const TECLAS2 = /^(Arrow|Page|Key[IJKLPUOMNB]$|Period|Comma|Enter|ShiftRight)/;
-function soltar(i) { for (const s of [down, lanzado, hit]) for (const c of [...s]) if (TECLAS2.test(c) === (i === 1)) s.delete(c); if (!i) mouse.l = mouse.r = mouse.click = false; }
+const TECLAS2 = /^(Arrow|Page|Key[MNB]$|Period|Comma|Enter|ShiftRight)/;
+const APUNTAR = /^Key[IJKLPUO]$/, esDelDos = (c) => (APUNTAR.test(c) ? st.mouse === 0 : TECLAS2.test(c)); // apunta con teclas el que no tiene el mouse
+function soltar(i) { for (const s of [down, lanzado, hit]) for (const c of [...s]) if (esDelDos(c) === (i === 1)) s.delete(c); if (i === delMouse().i) mouse.l = mouse.r = mouse.click = false; }
 addEventListener('blur', clearInput);
 document.addEventListener('visibilitychange', () => { if (document.hidden && st.started && !st.paused) pause(true); });
 addEventListener('contextmenu', (e) => e.preventDefault());
 const girarCamara = (p, dx, dy) => { p.yaw -= dx * 0.006; p.pitch = clamp(p.pitch + dy * 0.004, 0.12, 1.4); p.manual = 3; };
 const escalarZoom = (p, k) => { p.zoom = clamp(p.zoom * k, 0.6, 1.9); };
 function escucharMouse() {
-cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); mouse.x = e.clientX; mouse.y = e.clientY; if (e.button === 0) { mouse.l = mouse.click = true; players[0].keysAim = false; } else mouse.r = true; });
+cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); mouse.x = e.clientX; mouse.y = e.clientY; if (e.button === 0) { mouse.l = mouse.click = true; delMouse().keysAim = false; } else mouse.r = true; });
 cv.addEventListener('pointerup', (e) => { if (e.button === 0) mouse.l = false; else mouse.r = false; });
 cv.addEventListener('pointermove', (e) => {
-  const p = players[0];
+  const p = delMouse();
   if (mouse.r) { girarCamara(p, e.clientX - mouse.x, e.clientY - mouse.y); congelar(p); }
   else {
     const d = Math.abs(e.clientX - mouse.x) + Math.abs(e.clientY - mouse.y);
@@ -146,50 +153,50 @@ if (TACTIL) {
 } else escucharMouse();
 cv.addEventListener('wheel', (e) => { e.preventDefault(); mouse.wheel -= Math.sign(e.deltaY); }, { passive: false });
 const ax = (a, b) => (down.has(a) ? 1 : 0) - (down.has(b) ? 1 : 0), any = (...k) => k.some((c) => down.has(c)), hits = (...k) => k.some((c) => hit.has(c));
+// Apuntar con I J K L: mueve un punto alrededor de la máquina
+function aPuntoDeTeclas(p) { const o = p.m.body.position; p.keysAim = true; p.off = { x: p.aim.x - o.x, z: p.aim.z - o.z }; }
+function apuntarConTeclas(p, dt) {
+  const x = ax('KeyJ', 'KeyL'), z = ax('KeyI', 'KeyK');
+  if (!x && !z) return;
+  p.quieto = false; if (!p.keysAim) aPuntoDeTeclas(p);
+  const s = Math.sin(p.yaw), c = Math.cos(p.yaw), v = (p.m.crane ? 13 : 9) * dt;
+  p.off.x += (z * s + x * c) * v; p.off.z += (z * c - x * s) * v;
+  const l = Math.hypot(p.off.x, p.off.z), max = (p.m.maxR || 10) + 1; if (l > max) { p.off.x *= max / l; p.off.z *= max / l; }
+}
+function rueda(p, dt) {
+  if (mouse.wheel) { if (p.m.crane || p.m.id === 'excavadora') p.wl = clamp((p.wl || 0) + mouse.wheel * 0.09, -0.4, 0.4); else escalarZoom(p, 1 - mouse.wheel * 0.08); }
+  if (p.wl) { p.inp.lift += Math.sign(p.wl) * 1.4; p.wl = Math.abs(p.wl) <= dt ? 0 : p.wl - Math.sign(p.wl) * dt; }
+}
+// De a dos: el 1 maneja con WASD y el 2 con las flechas. Uno apunta con el mouse (se elige en el menú) y el otro con I J K L y P. De a uno sirve todo.
 function readInput(dt) {
-  const [a, b] = players, solo = st.n === 1, I = a.inp;
+  const [a, b] = players, solo = st.n === 1, I = a.inp, J = b.inp, raton = delMouse(), conTeclas = solo ? a : players[1 - raton.i];
   active().forEach(recuperada);
-  if (a.pausa > 0 && !mouse.r) a.pausa -= dt;
-  const two = (p, inp) => {
-    const x = ax('KeyJ', 'KeyL'), z = ax('KeyI', 'KeyK');
-    if (x || z || inp.click) p.quieto = false;
-    if (x || z) {
-      if (!p.keysAim) { p.keysAim = true; const o = p.m.body.position; p.off = { x: p.aim.x - o.x, z: p.aim.z - o.z }; }
-      const s = Math.sin(p.yaw), c = Math.cos(p.yaw), v = (p.m.crane ? 13 : 9) * dt;
-      p.off.x += (z * s + x * c) * v; p.off.z += (z * c - x * s) * v;
-      const l = Math.hypot(p.off.x, p.off.z), max = (p.m.maxR || 10) + 1; if (l > max) { p.off.x *= max / l; p.off.z *= max / l; }
-    }
-    inp.lift += clamp(ax('PageUp', 'PageDown') + ax('KeyU', 'KeyO'), -1, 1); // U y O siguen andando, por los teclados sin Re Pág y Av Pág a mano
-  };
-  I.t = clamp(ax('KeyW', 'KeyS') + (solo ? ax('ArrowUp', 'ArrowDown') : 0), -1, 1);
-  I.s = clamp(ax('KeyA', 'KeyD') + (solo ? ax('ArrowLeft', 'ArrowRight') : 0), -1, 1);
-  I.lift = ax('KeyR', 'KeyF');
-  if (mouse.wheel) { if (a.m.crane || a.m.id === 'excavadora') a.wl = clamp((a.wl || 0) + mouse.wheel * 0.09, -0.4, 0.4); else escalarZoom(a, 1 - mouse.wheel * 0.08); }
-  if (a.wl) { I.lift += Math.sign(a.wl) * 1.4; a.wl = Math.abs(a.wl) <= dt ? 0 : a.wl - Math.sign(a.wl) * dt; }
-  I.hold = mouse.l || (solo && down.has('KeyP')); I.click = mouse.click || (solo && hits('KeyP')); 
+  if (raton.pausa > 0 && !mouse.r) raton.pausa -= dt;
+  const flechasT = ax('ArrowUp', 'ArrowDown'), flechasS = ax('ArrowLeft', 'ArrowRight'), pagina = ax('PageUp', 'PageDown');
   // Turbo de las flechas: Shift derecho. Espacio queda solo para WASD: muchos teclados no leen Espacio + ↑ + ←
   const turboF = any('ShiftRight', 'Enter') || lanzado.has('ArrowUp') || lanzado.has('ArrowDown'), flechas = any('ArrowUp', 'ArrowDown') && !any('KeyW', 'KeyS');
+  I.t = clamp(ax('KeyW', 'KeyS') + (solo ? flechasT : 0), -1, 1);
+  I.s = clamp(ax('KeyA', 'KeyD') + (solo ? flechasS : 0), -1, 1);
+  I.lift = ax('KeyR', 'KeyF') + (solo ? pagina : 0);
   I.turbo = (!(solo && flechas) && any('Space', 'ShiftLeft')) || lanzado.has('KeyW') || lanzado.has('KeyS') || (solo && turboF);
+  if (!solo) Object.assign(J, { t: flechasT, s: flechasS, lift: pagina, turbo: turboF });
+  conTeclas.inp.lift = clamp(conTeclas.inp.lift + ax('KeyU', 'KeyO'), -1, 1);
+  for (const p of active()) { p.inp.hold = (p === raton && mouse.l) || (p === conTeclas && down.has('KeyP')); p.inp.click = (p === raton && mouse.click) || (p === conTeclas && hits('KeyP')); }
+  rueda(raton, dt);
+  apuntarConTeclas(conTeclas, dt);
+  for (const p of active()) if (p.inp.click) p.quieto = false;
   const cy = ax('KeyQ', 'KeyE'); if (cy) { a.yaw += cy * 1.9 * dt; a.manual = 3; congelarPorCamara(a); }
-  if (I.click) a.quieto = false;
-  if (solo) two(a, I);
-  for (let i = 0; i < 7; i++) if (hits('Digit' + (i + 1), 'Numpad' + (i + 1))) a.take(machines[i]);
-  const cycle = (p) => { for (let k = 1; k < 8; k++) { const m = machines[(p.m.num - 1 + k) % 7]; if (!m.player) return p.take(m); } };
-  if (hits('Tab') || (solo && hits('KeyM'))) cycle(a);
-  if (hits('KeyH') || (solo && hits('KeyN'))) audio.horn();
-  if (hits('KeyT') || (solo && hits('KeyB'))) { arreglar(a.m); congelar(a); }
-  if (hits('KeyX') || (solo && hits('Period'))) jump(a.m);
   if (hits('KeyC')) { congelarPorCamara(a); a.zoom = a.zoom < 0.9 ? 1 : a.zoom < 1.2 ? 1.5 : 0.65; }
+  for (let i = 0; i < 7; i++) if (hits('Digit' + (i + 1), 'Numpad' + (i + 1))) a.take(machines[i]);
   if (hits('KeyG')) moon();
-  if (!solo) {
-    const J = b.inp;
-    J.t = ax('ArrowUp', 'ArrowDown'); J.s = ax('ArrowLeft', 'ArrowRight'); J.lift = 0; J.hold = down.has('KeyP'); J.click = hits('KeyP'); J.turbo = turboF;
-    two(b, J);
-    if (hits('KeyM')) cycle(b);
-    if (hits('KeyN')) audio.horn();
-    if (hits('KeyB')) { arreglar(b.m); congelar(b); }
-    if (hits('Period')) jump(b.m);
-  }
+  const acciones = (p, cambiar, bocina, reparar, saltar) => {
+    if (hits(cambiar)) for (let k = 1; k < 8; k++) { const m = machines[(p.m.num - 1 + k) % 7]; if (!m.player) { p.take(m); break; } }
+    if (hits(bocina)) audio.horn();
+    if (hits(reparar)) { arreglar(p.m); congelar(p); }
+    if (hits(saltar)) jump(p.m);
+  };
+  acciones(a, 'Tab', 'KeyH', 'KeyT', 'KeyX');
+  acciones(solo ? a : b, 'KeyM', 'KeyN', 'KeyB', 'Period');
   hit.clear(); mouse.click = false; mouse.wheel = 0;
 }
 function moon() { st.moon = !st.moon; G.gravity = st.moon ? -4 : -20; ents.forEach((e) => e.mass && e.body.wakeUp()); active().forEach((p) => p.say(st.moon ? '¡Gravedad lunar!' : 'Gravedad normal')); menuText(); }
@@ -270,8 +277,14 @@ function lista(el, S, titulo) {
   if (ol.children.length !== S.length) ol.innerHTML = S.map(() => '<li><div class="r"><span></span><span></span></div><div class="b"><i></i></div></li>').join('');
   S.forEach((s, i) => { const li = ol.children[i], sp = li.querySelectorAll('span'); li.className = s.p >= 1 ? 'ok' : i === cur ? 'now' : ''; sp[0].textContent = (s.p >= 1 ? '✓ ' : '') + s.t; sp[1].textContent = s.p >= 1 ? '' : s.n; li.querySelector('i').style.width = s.p * 100 + '%'; });
 }
-// Las ayudas hablan de clics: el segundo jugador usa P
-const conP = (t) => t.replace(/Hacé clic/g, 'Tocá P').replace(/hacé clic/g, 'tocá P').replace('Mantené el clic', 'Mantené P').replace('mantené clic', 'mantené P').replace(/tecla \d/, 'cambiá con M');
+// Las ayudas hablan de clics y teclas: en el celular se usan los botones. De a dos, el que no tiene el mouse usa P y el jugador 2 cambia con M
+function traducir(p, t) {
+  if (TACTIL) return conDedo(t);
+  if (st.n === 1) return t;
+  const s = p === delMouse() ? t : conP(t);
+  return p.i ? s.replace(/tecla \d/, 'cambiá con M') : s;
+}
+const conP = (t) => t.replace(/Hacé clic/g, 'Tocá P').replace(/hacé clic/g, 'tocá P').replace(/antené (apretado )?(el )?clic/g, 'antené P');
 function updateUI(dt) {
   if ((uiT -= dt) > 0) return;
   uiT = 0.15;
@@ -282,20 +295,19 @@ function updateUI(dt) {
   arrow.visible = !!h.at; if (h.at) arrow.base = h.at;
   for (const p of active()) { p.meta = hint([p.m]).at; p.flecha = dos ? p.meta : h.at; }
   for (const p of active()) {
-    const m = p.m, tk = TACTIL ? '🔧' : p.i ? 'B' : 'T'; p.hintEl.textContent = p.i ? conP(hint([m]).text) : st.n === 2 ? hint([m]).text : h.text;
+    const m = p.m, tk = TACTIL ? '🔧' : p.i ? 'B' : 'T'; p.hintEl.textContent = traducir(p, st.n === 2 ? hint([m]).text : h.text);
     if (m.fallen) p.hintEl.textContent = `¡Se cayó la grúa! Tocá ${tk} para armarla de nuevo`;
     else if (!m.fixed && !m.carrier && m.body.quaternion.vmult(C.Vec3.UNIT_Y).y < (m.volc && !m.cargo ? 0.8 : 0.4)) p.hintEl.textContent = `¡Se volcó! Tocá ${tk} para enderezar`;
     const av = avisoRoto(m);
     if (av && av.propia) p.hintEl.textContent = av.yendo ? 'Reparando…' : `¡Está rota! Tocá ${tk} para repararla`; else if (av) p.hintEl.textContent += ` · ${tk}: reparar ${av.otra}`;
-    if (TACTIL) p.hintEl.textContent = conDedo(p.hintEl.textContent);
     let g = null;
     if (m.id === 'excavadora') g = ['Pala', m.bucketLoad / SCOOP]; if (m.id === 'volcador') g = ['Tierra', m.load / TRUCK_CAP]; if (m.id === 'cemento') g = ['Cemento', m.tank / TANK]; if (m.id === 'topadora') g = [m.blade ? 'Pala abajo' : 'Pala arriba', m.carried / 8];
-    const p2 = p.i === 1, key = m.id + st.n;
+    const p2 = p.i === 1, soloTeclas = st.n === 2 && p !== delMouse(), key = m.id + st.n + st.mouse;
     if (p.infoKey !== key) {
       p.infoKey = key;
       if (!p2) document.body.classList.toggle('alza', !!m.crane || m.id === 'excavadora');
-      const hp = m.help.map((t) => (p2 ? t.replace('Mantené clic', 'Mantené P').replace('Clic', 'P').replace('Rueda', 'Re Pág y Av Pág') : t));
-      p.info.innerHTML = `<h3>${m.name}</h3>${g ? '<div class="gt"></div><div class="g"><i></i></div>' : ''}<div class="gt">Estado</div><div class="g es"><i></i></div><div class="ay">${hp.join('<br>')}<br>${p2 && (m.crane || m.limbs || m.id === 'cemento') ? HTMLK('I J K L') + ' apuntar<br>' : ''}${m.fixed ? '' : p2 ? HTMLK('Flechas') + ' manejar' : HTMLK('WASD') + ' manejar'}</div>`;
+      const hp = m.help.map((t) => (soloTeclas ? t.replace('Mantené clic', 'Mantené P').replace('Clic', 'P').replace('Rueda', p2 ? 'Re Pág y Av Pág' : 'R y F') : t));
+      p.info.innerHTML = `<h3>${m.name}</h3>${g ? '<div class="gt"></div><div class="g"><i></i></div>' : ''}<div class="gt">Estado</div><div class="g es"><i></i></div><div class="ay">${hp.join('<br>')}<br>${soloTeclas && (m.crane || m.limbs || m.id === 'cemento') ? HTMLK('I J K L') + ' apuntar<br>' : ''}${m.fixed ? '' : p2 ? HTMLK('Flechas') + ' manejar' : HTMLK('WASD') + ' manejar'}</div>`;
     }
     { const v = clamp(estado(m), 0, 1), q = p.info.querySelector('.es i'); q.style.width = v * 100 + '%'; q.style.background = color(v); }
     if (g) { p.info.querySelector('.gt').textContent = g[0]; p.info.querySelector('.g i').style.width = clamp(g[1], 0, 1) * 100 + '%'; }
@@ -305,10 +317,12 @@ const rotulo = (id, texto, icono) => { $(id + ' span').textContent = texto; if (
 const ajuste = (id, valor, tono, icono) => { const b = $(id); b.querySelector('em').textContent = valor; b.className = 'big s ' + tono; b.querySelector('use').setAttribute('href', '#i-' + icono); };
 function menuText() {
   rotulo('#mP', ...(st.n === 1 ? ['Sumar otro jugador', 'dos'] : ['Jugar de a uno', 'uno']));
+  $('#mM').hidden = st.n === 1; ajuste('#mM', `Jugador ${st.mouse + 1}`, st.mouse ? 'celeste' : 'amarillo', 'mouse');
   ajuste('#mS', ...(audio.on ? ['Prendido', 'verde', 'sonido'] : ['Apagado', 'gris', 'mudo']));
   ajuste('#mL', ...(st.moon ? ['Lunar', 'rojo', 'luna'] : ['Normal', 'verde', 'tierra']));
   ajuste('#mQ', ...(Q.mode === 'auto' ? ['Automáticos', 'verde', 'graficos'] : [['Bajos', 'Medios', 'Altos'][Q.lv], 'amarillo', 'graficos' + Q.lv]));
 }
+$('#mM').onclick = pasarMouse;
 function pause(v) { if (!v) congelarTodo(); st.paused = v; clearInput(); $('#menu').classList.toggle('on', v); menuText(); [0, 1].forEach((i) => audio.engine(i, false, 0)); if (!v) { $('#win').classList.remove('on'); $('#mapa').classList.remove('on'); } }
 document.querySelectorAll('#start [data-p]').forEach((b) => { b.onclick = () => { audio.start(); if (TACTIL) pantallaCompleta(); b.blur(); st.elegidos = +b.dataset.p; $('#start').classList.remove('on'); verMapa(); }; });
 /* ---------- Menú de misiones ---------- */
@@ -418,7 +432,7 @@ function loop(t) {
 }
 makeThumbs();
 bar.innerHTML = machines.map((m, i) => `<button title="${m.name}" aria-label="${m.name}"><img src="${thumbs[i]}" alt=""><b>${m.num}</b></button>`).join('');
-machines.forEach((m, i) => { bar.children[i].onclick = (e) => { e.currentTarget.blur(); players[0].take(m); }; });
+machines.forEach((m, i) => { bar.children[i].onclick = (e) => { e.currentTarget.blur(); delMouse().take(m); }; });
 hooks.paisaje = () => sortear(scene);
 buildScenery(); iniciarDanio(); loadCity(); startObra(Math.min(progreso.ult, progreso.max));
 if (!players[0].m) players[0].take(byId.excavadora, true);
