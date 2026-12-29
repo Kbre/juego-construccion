@@ -39,6 +39,8 @@ Lo que se termina queda en la ciudad.
 
 Jugando de a uno funcionan las dos columnas.
 
+**En el celular o la tablet** (un jugador, con la pantalla acostada): se maneja con la palanca, se apunta tocando la obra y se usa la máquina con el botón USAR. Los demás botones son turbo, subir y bajar, girar la cámara, zoom, bocina, salto y reparar.
+
 La grúa torre aguanta los golpes comunes. Con varios choques a turbo se cae y se desarma. Se vuelve a armar con T estando en ella, o con "Ordenar las máquinas" en el menú.
 
 G: gravedad lunar. Esc: menú (sumar jugador, sonido, gráficos).
@@ -49,4 +51,4 @@ G: gravedad lunar. Esc: menú (sumar jugador, sonido, gráficos).
 
 **Choques:** el brazo de la excavadora tiene fuerza limitada: puede correr a otra máquina de a poco, no lanzarla. Los camiones cargados pesan más y tardan más en arrancar. cada cosa responde según su peso. Los conos y pinos salen volando, un auto frena bastante y un árbol te para en seco. Los árboles se arrancan con un golpe a turbo, con varios golpes fuertes o con una grúa.
 
-Los modelos de las máquinas están en `src/maquinas.js`. El paisaje del horizonte, que sale al azar en cada misión, está en `src/horizonte.js`. El daño y la reparación (roces: nada; choques sin turbo: poco; con turbo: mucho) están en `src/danio.js`, y los autos y los pedazos en `src/autos.js`.
+Los controles táctiles están en `src/tactil.js`: cada botón aprieta la tecla equivalente del jugador 1. Los modelos de las máquinas están en `src/maquinas.js`. El paisaje del horizonte, que sale al azar en cada misión, está en `src/horizonte.js`. El daño y la reparación (roces: nada; choques sin turbo: poco; con turbo: mucho) están en `src/danio.js`, y los autos y los pedazos en `src/autos.js`.

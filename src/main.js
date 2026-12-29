@@ -6,6 +6,7 @@ import { obra, startObra, jugarObra, leccion, ocupada, alumnos, progreso, ULTIMA
 import { audio } from './audio.js';
 import { updateHyd } from './models.js';
 import { sortear, moverNubes } from './horizonte.js';
+import { TACTIL, conDedo, iniciarTactil, pantallaCompleta } from './tactil.js';
 
 const $ = (q) => document.querySelector(q), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -63,7 +64,7 @@ const active = () => players.slice(0, st.n);
 // Lo mismo cada vez que la pantalla cambia sola y el mouse queda apuntando a otro lado sin querer: menús, misiones, ventana, máquina recuperada
 const congelarTodo = () => players.forEach(congelar);
 const recuperada = (p) => { const mal = !!p.m && !!(p.m.rota || p.m.fallen); if (p.mal === p.m && !mal && p.m) congelar(p); p.mal = mal ? p.m : null; };
-addEventListener('focus', congelarTodo); document.documentElement.addEventListener('pointerenter', congelarTodo);
+if (!TACTIL) { addEventListener('focus', congelarTodo); document.documentElement.addEventListener('pointerenter', congelarTodo); } // con el dedo, cada toque cuenta como entrar
 setToast((t, i) => active().forEach((p) => (i === undefined || p.i === i) && p.say(t)));
 function haciaObjetivo(p) { const h = hint([p.m]), f = p.focus; if (!h.at) return null; const c = p.m.fixed ? { x: 9, z: -4 } : p.m.body.position, dx = h.at.x - c.x, dz = h.at.z - c.z; return Math.hypot(dx, dz) < 2 ? null : Math.atan2(dx, dz) + (p.m.id === 'grua' ? 0.4 : 0); } // un poco de costado, para que la grúa no tape
 // Misión 0: sube a cada jugador a la máquina de su lección. i: el que cambia (sin i, los dos)
@@ -114,6 +115,7 @@ function soltar(i) { for (const s of [down, lanzado, hit]) for (const c of [...s
 addEventListener('blur', clearInput);
 document.addEventListener('visibilitychange', () => { if (document.hidden && st.started && !st.paused) pause(true); });
 addEventListener('contextmenu', (e) => e.preventDefault());
+function escucharMouse() {
 cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); mouse.x = e.clientX; mouse.y = e.clientY; if (e.button === 0) { mouse.l = mouse.click = true; players[0].keysAim = false; } else mouse.r = true; });
 cv.addEventListener('pointerup', (e) => { if (e.button === 0) mouse.l = false; else mouse.r = false; });
 cv.addEventListener('pointermove', (e) => {
@@ -126,6 +128,12 @@ cv.addEventListener('pointermove', (e) => {
   }
   mouse.x = e.clientX; mouse.y = e.clientY;
 });
+}
+if (TACTIL) {
+  mouse.x = innerWidth / 2; mouse.y = innerHeight / 2;
+  iniciarTactil({ cv, down, hit, apuntar(x, y) { const p = players[0]; mouse.x = x; mouse.y = y; p.keysAim = p.quieto = false; p.pausa = 0; } });
+  players[0].guia.onclick = () => { players[0].buscar = 1.6; };
+} else escucharMouse();
 cv.addEventListener('wheel', (e) => { e.preventDefault(); mouse.wheel -= Math.sign(e.deltaY); }, { passive: false });
 const ax = (a, b) => (down.has(a) ? 1 : 0) - (down.has(b) ? 1 : 0), any = (...k) => k.some((c) => down.has(c)), hits = (...k) => k.some((c) => hit.has(c));
 function readInput(dt) {
@@ -260,18 +268,20 @@ function updateUI(dt) {
   arrow.visible = !!h.at; if (h.at) arrow.base = h.at;
   for (const p of active()) { p.meta = hint([p.m]).at; p.flecha = dos ? p.meta : h.at; }
   for (const p of active()) {
-    const m = p.m; p.hintEl.textContent = p.i ? conP(hint([m]).text) : st.n === 2 ? hint([m]).text : h.text;
-    if (m.fallen) p.hintEl.textContent = `¡Se cayó la grúa! Tocá ${p.i ? 'B' : 'T'} para armarla de nuevo`;
-    else if (!m.fixed && !m.carrier && m.body.quaternion.vmult(C.Vec3.UNIT_Y).y < (m.volc && !m.cargo ? 0.8 : 0.4)) p.hintEl.textContent = `¡Se volcó! Tocá ${p.i ? 'B' : 'T'} para enderezar`;
-    const av = avisoRoto(m), tk = p.i ? 'B' : 'T';
+    const m = p.m, tk = TACTIL ? '🔧' : p.i ? 'B' : 'T'; p.hintEl.textContent = p.i ? conP(hint([m]).text) : st.n === 2 ? hint([m]).text : h.text;
+    if (m.fallen) p.hintEl.textContent = `¡Se cayó la grúa! Tocá ${tk} para armarla de nuevo`;
+    else if (!m.fixed && !m.carrier && m.body.quaternion.vmult(C.Vec3.UNIT_Y).y < (m.volc && !m.cargo ? 0.8 : 0.4)) p.hintEl.textContent = `¡Se volcó! Tocá ${tk} para enderezar`;
+    const av = avisoRoto(m);
     if (av && av.propia) p.hintEl.textContent = av.yendo ? 'Reparando…' : `¡Está rota! Tocá ${tk} para repararla`; else if (av) p.hintEl.textContent += ` · ${tk}: reparar ${av.otra}`;
+    if (TACTIL) p.hintEl.textContent = conDedo(p.hintEl.textContent);
     let g = null;
     if (m.id === 'excavadora') g = ['Pala', m.bucketLoad / SCOOP]; if (m.id === 'volcador') g = ['Tierra', m.load / TRUCK_CAP]; if (m.id === 'cemento') g = ['Cemento', m.tank / TANK]; if (m.id === 'topadora') g = [m.blade ? 'Pala abajo' : 'Pala arriba', m.carried / 8];
     const p2 = p.i === 1, key = m.id + st.n;
     if (p.infoKey !== key) {
       p.infoKey = key;
+      if (!p2) document.body.classList.toggle('alza', !!m.crane || m.id === 'excavadora');
       const hp = m.help.map((t) => (p2 ? t.replace('Mantené clic', 'Mantené P').replace('Clic', 'P').replace('Rueda', 'Re Pág y Av Pág') : t));
-      p.info.innerHTML = `<h3>${m.name}</h3>${g ? '<div class="gt"></div><div class="g"><i></i></div>' : ''}<div class="gt">Estado</div><div class="g es"><i></i></div>${hp.join('<br>')}<br>${p2 && (m.crane || m.limbs || m.id === 'cemento') ? HTMLK('I J K L') + ' apuntar<br>' : ''}${m.fixed ? '' : p2 ? HTMLK('Flechas') + ' manejar' : HTMLK('WASD') + ' manejar'}`;
+      p.info.innerHTML = `<h3>${m.name}</h3>${g ? '<div class="gt"></div><div class="g"><i></i></div>' : ''}<div class="gt">Estado</div><div class="g es"><i></i></div><div class="ay">${hp.join('<br>')}<br>${p2 && (m.crane || m.limbs || m.id === 'cemento') ? HTMLK('I J K L') + ' apuntar<br>' : ''}${m.fixed ? '' : p2 ? HTMLK('Flechas') + ' manejar' : HTMLK('WASD') + ' manejar'}</div>`;
     }
     { const v = clamp(estado(m), 0, 1), q = p.info.querySelector('.es i'); q.style.width = v * 100 + '%'; q.style.background = color(v); }
     if (g) { p.info.querySelector('.gt').textContent = g[0]; p.info.querySelector('.g i').style.width = clamp(g[1], 0, 1) * 100 + '%'; }
@@ -282,7 +292,7 @@ function menuText() {
   $('#mL').textContent = 'Gravedad lunar: ' + (st.moon ? 'sí' : 'no'); $('#mQ').textContent = 'Gráficos: ' + (Q.mode === 'auto' ? 'automáticos' : ['livianos', 'medios', 'altos'][Q.lv]);
 }
 function pause(v) { if (!v) congelarTodo(); st.paused = v; clearInput(); $('#menu').classList.toggle('on', v); menuText(); [0, 1].forEach((i) => audio.engine(i, false, 0)); if (!v) { $('#win').classList.remove('on'); $('#mapa').classList.remove('on'); } }
-document.querySelectorAll('#start [data-p]').forEach((b) => { b.onclick = () => { audio.start(); b.blur(); st.elegidos = +b.dataset.p; $('#start').classList.remove('on'); verMapa(); }; });
+document.querySelectorAll('#start [data-p]').forEach((b) => { b.onclick = () => { audio.start(); if (TACTIL) pantallaCompleta(); b.blur(); st.elegidos = +b.dataset.p; $('#start').classList.remove('on'); verMapa(); }; });
 /* ---------- Menú de misiones ---------- */
 function verMapa() {
   $('#menu').classList.remove('on'); $('#win').classList.remove('on');
