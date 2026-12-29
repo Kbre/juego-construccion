@@ -302,11 +302,12 @@ function updateUI(dt) {
   }
 }
 const rotulo = (id, texto, icono) => { $(id + ' span').textContent = texto; if (icono) $(id + ' use').setAttribute('href', '#i-' + icono); };
-const ajuste = (id, valor, activo) => { $(id + ' em').textContent = valor; $(id).classList.toggle('no', !activo); };
+const ajuste = (id, valor, tono, icono) => { const b = $(id); b.querySelector('em').textContent = valor; b.className = 'big s ' + tono; b.querySelector('use').setAttribute('href', '#i-' + icono); };
 function menuText() {
   rotulo('#mP', ...(st.n === 1 ? ['Sumar otro jugador', 'dos'] : ['Jugar de a uno', 'uno']));
-  ajuste('#mS', audio.on ? 'Prendido' : 'Apagado', audio.on); $('#mS use').setAttribute('href', audio.on ? '#i-sonido' : '#i-mudo');
-  ajuste('#mL', st.moon ? 'Lunar' : 'Normal', st.moon); ajuste('#mQ', Q.mode === 'auto' ? 'Automáticos' : ['Livianos', 'Medios', 'Altos'][Q.lv], true);
+  ajuste('#mS', ...(audio.on ? ['Prendido', 'verde', 'sonido'] : ['Apagado', 'gris', 'mudo']));
+  ajuste('#mL', ...(st.moon ? ['Lunar', 'rojo', 'luna'] : ['Normal', 'verde', 'tierra']));
+  ajuste('#mQ', ...(Q.mode === 'auto' ? ['Automáticos', 'verde', 'graficos'] : [['Bajos', 'Medios', 'Altos'][Q.lv], 'amarillo', 'graficos' + Q.lv]));
 }
 function pause(v) { if (!v) congelarTodo(); st.paused = v; clearInput(); $('#menu').classList.toggle('on', v); menuText(); [0, 1].forEach((i) => audio.engine(i, false, 0)); if (!v) { $('#win').classList.remove('on'); $('#mapa').classList.remove('on'); } }
 document.querySelectorAll('#start [data-p]').forEach((b) => { b.onclick = () => { audio.start(); if (TACTIL) pantallaCompleta(); b.blur(); st.elegidos = +b.dataset.p; $('#start').classList.remove('on'); verMapa(); }; });
