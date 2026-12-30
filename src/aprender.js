@@ -8,6 +8,7 @@ const ringMat = new THREE.MeshBasicMaterial({ color: '#ff3d7f' });
 const aro = new THREE.Mesh(new THREE.TorusGeometry(3, 0.22, 8, 40), ringMat); aro.rotation.x = Math.PI / 2; aro.visible = false; scene.add(aro);
 const ponerAro = (p) => { aro.visible = !!p; if (p) aro.position.set(p.x, terrain.height(p.x, p.z) + 0.15, p.z); };
 const at = (e, up = 4) => ({ x: e.body.position.x, y: e.body.position.y + up, z: e.body.position.z });
+const DOBLA = 0.52; // unos 30 grados: para llegar al cartel hay que girar el volante
 const lejos = (e, p) => Math.hypot(e.body.position.x - p.x, e.body.position.z - p.z);
 const AROS = [{ x: -23, z: 10 }, { x: -36, z: 1 }, { x: -27, z: -10 }], META = { x: -26, z: 11 };
 
@@ -16,13 +17,14 @@ const correr = (m, x, z) => { m.body.position.x = x; m.body.position.z = z; m.bo
 export function lecciones(cx) { // cx: { obra, toast, bloqueLleno, abrirPiso, item, tierra, casa, limpiar, sinBloques }
   const { obra, casa } = cx, apartar = () => ex.player || correr(ex, -5, 25), { volcador: vo, excavadora: ex, topadora: to, aplanadora: ap, cemento: ce, grua: gr, torre } = byId;
   const lleno = () => ents.find((e) => e.kind === 'bloque' && e.filled && !e.slot); // los de la ciudad no cuentan
+  const deCostado = () => { casa(vo); const p = vo.body.position; vo.body.quaternion.setFromEuler(0, Math.atan2(DUMP.x - p.x, DUMP.z - p.z) + DOBLA, 0); vo.body.aabbNeedsUpdate = true; };
   let k = 0, dist = 0, auto = null;
   return [
     { m: vo, t: 'Volcador: pasá por 3 aros', ini() { casa(vo); apartar(); vo.load = 0; k = 0; ponerAro(AROS[0]); },
       tick() { if (k < 3 && lejos(vo, AROS[k]) < 3.6) { k++; if (k < 3) cx.toast(`¡Bien! ${k} de 3`); ponerAro(AROS[k]); } }, p: () => k / 3, n: () => `${k}/3`,
       h: () => ({ text: 'Manejá hasta el aro rosa', at: k < 3 ? { ...AROS[k], y: 4 } : null }) },
-    { m: ex, t: 'Excavadora: cargá el camión', ini() { cx.tierra(); casa(vo); casa(ex); vo.load = 0; }, p: () => Math.min(1, (vo.load + 0.05) / 4), n: () => `${Math.min(4, Math.floor(vo.load + 0.05))}/4`,
-      tick() { if (lejos(vo, { x: ex.body.position.x, z: ex.body.position.z }) > 22 && !vo.player) casa(vo); },
+    { m: ex, t: 'Excavadora: cargá el camión', ini() { cx.tierra(); deCostado(); casa(ex); vo.load = 0; }, p: () => Math.min(1, (vo.load + 0.05) / 4), n: () => `${Math.min(4, Math.floor(vo.load + 0.05))}/4`,
+      tick() { if (lejos(vo, { x: ex.body.position.x, z: ex.body.position.z }) > 22 && !vo.player) deCostado(); },
       h: () => (ex.bucketLoad > 0.1 && lejos(ex, vo.body.position) > 11 ? { text: 'Acercate al camión', at: at(vo) } : ex.bucketLoad > 0.1 ? { text: 'Hacé clic sobre el camión para soltar la tierra', at: at(vo) } : { text: 'Mantené el clic en la montaña para cavar', at: { x: -3.6, y: 5.5, z: 3.4 } }) },
     { m: vo, t: 'Volcador: descargá la tierra', ini() { apartar(); obra.dirt = 0; vo.load = Math.max(4, vo.load); },
       tick() { if (vo.load < 0.05 && vo.bed < 0.05 && obra.dirt < 3.5) { vo.load = 4; cx.toast('Cayó afuera. ¡Te lo cargué de nuevo!'); } }, p: () => Math.min(1, obra.dirt / 3.5), n: () => '',

@@ -54,6 +54,7 @@ class Player {
     this.yaw = m.fixed ? 2.5 : heading(m.body); this.pitch = m.cam[1]; this.manual = 0; this.snap = true;
     this.off = m.fixed ? { x: 12, z: 8 } : { x: 0, z: 0 };
     if (!m.fixed) { const h = heading(m.body), d = m.id === 'cemento' ? -7 : 7; this.off = { x: Math.sin(h) * d, z: Math.cos(h) * d }; }
+    this.reversa = this.vuelta = 0;
     this.quieto = true; this.mov = 0; this.pausa = 0; // el brazo no se mueve hasta que se apunte de nuevo
     this.toque = null; this.infoKey = ''; drawBar();
   }
@@ -206,7 +207,14 @@ const v3 = new THREE.Vector3(), dir = new THREE.Vector3(), O = new THREE.Vector3
 function updateCam(p, dt) {
   const m = p.m, b = m.body.position;
   p.manual -= dt;
-  if (!m.fixed && Math.abs(m.v) > 0.7 && p.manual < 0 && m.body.quaternion.vmult(C.Vec3.UNIT_Y).y > 0.4) p.yaw += clamp(wrap(heading(m.body) - p.yaw) * 1.8, -1.6, 1.6) * dt;
+  if (!m.fixed && Math.abs(m.v) > 0.7 && p.manual < 0 && m.body.quaternion.vmult(C.Vec3.UNIT_Y).y > 0.4) {
+    // Marcha atrás sostenida: la cámara da la vuelta para ver a dónde va. Una maniobra corta no la mueve
+    const atras = p.inp.t < 0 && m.v < 0, antes = p.reversa > 0.6;
+    p.reversa = atras ? Math.min(0.9, (p.reversa || 0) + dt) : p.inp.t > 0 ? 0 : p.reversa || 0;
+    const r = p.reversa > 0.6; if (r !== antes) { p.vuelta = 1.6; if (m.crane || m.limbs) congelarPorCamara(p); } // que el brazo no siga a la cámara
+    p.vuelta = (p.vuelta || 0) - dt; const v = p.vuelta > 0 ? 3 : 1.6;
+    p.yaw += clamp(wrap(heading(m.body) + (r ? Math.PI : 0) - p.yaw) * (p.vuelta > 0 ? 3 : 1.8), -v, v) * dt;
+  }
   // V (o coma): la cámara gira sola hacia el objetivo
   if (p.buscar > 0 || down.has(p.i ? 'Comma' : 'KeyV') || (st.n === 1 && down.has('Comma'))) { p.buscar = (p.buscar || 0) - dt; const y = haciaObjetivo(p); if (y !== null) { congelarPorCamara(p); p.yaw += clamp(wrap(y - p.yaw) * 4, -2.6, 2.6) * dt; p.manual = Math.max(p.manual, 1.5); } }
   v3.set(b.x, b.y + 1.5, b.z);
@@ -323,7 +331,8 @@ function menuText() {
   ajuste('#mQ', ...(Q.mode === 'auto' ? ['Automáticos', 'verde', 'graficos'] : [['Bajos', 'Medios', 'Altos'][Q.lv], 'amarillo', 'graficos' + Q.lv]));
 }
 $('#mM').onclick = pasarMouse;
-function pause(v) { if (!v) congelarTodo(); st.paused = v; clearInput(); $('#menu').classList.toggle('on', v); menuText(); [0, 1].forEach((i) => audio.engine(i, false, 0)); if (!v) { $('#win').classList.remove('on'); $('#mapa').classList.remove('on'); } }
+function pause(v) { if (!v) { congelarTodo(); if (TACTIL && st.started) pantallaCompleta(); } // al volver del navegador se había perdido
+  st.paused = v; clearInput(); $('#menu').classList.toggle('on', v); menuText(); [0, 1].forEach((i) => audio.engine(i, false, 0)); if (!v) { $('#win').classList.remove('on'); $('#mapa').classList.remove('on'); } }
 document.querySelectorAll('#start [data-p]').forEach((b) => { b.onclick = () => { audio.start(); if (TACTIL) pantallaCompleta(); b.blur(); st.elegidos = +b.dataset.p; $('#start').classList.remove('on'); verMapa(); }; });
 /* ---------- Menú de misiones ---------- */
 function verMapa() {
@@ -364,7 +373,7 @@ $('#mZ').onclick = () => {
   location.reload();
 };
 const next = () => { if (obra.n >= ULTIMA) return verMapa(); jugarObra(obra.n + 1); pause(false); };
-$('#next').onclick = (e) => { e.currentTarget.blur(); next(); }; $('#wN').onclick = next; $('#wF').onclick = () => { $('#win').classList.remove('on'); st.paused = false; clearInput(); congelarTodo(); };
+$('#next').onclick = (e) => { e.currentTarget.blur(); next(); }; $('#wN').onclick = next; $('#wF').onclick = () => { $('#win').classList.remove('on'); st.paused = false; clearInput(); congelarTodo(); if (TACTIL) pantallaCompleta(); };
 obra.onDone = () => { if (!obra.done) return; const fin = obra.n >= ULTIMA, s = OBRAS[obra.n + 1];
   $('#winT').textContent = (obra.n ? `${obra.def.name}: ${obra.def.puente ? 'el puente aguantó' : 'edificio terminado'}. Va a quedar en tu ciudad. ` : st.n === 2 ? 'Ya saben usar todas las máquinas. ' : 'Ya sabés usar todas las máquinas. ') + (fin ? '¡Completaste todas las misiones! Podés repetir la que quieras.' : `Se desbloqueó la misión ${obra.n + 1}: ${s.name}.`);
   rotulo('#wN', ...(fin ? ['Ver las misiones', 'mapa'] : ['Siguiente misión', 'jugar'])); $('#wE').style.display = fin ? 'none' : ''; st.paused = true; clearInput(); $('#win').classList.add('on'); };
@@ -417,16 +426,33 @@ function render() {
   renderer.shadowMap.autoUpdate = true;
 }
 let last = 0, ft = 0, fn = 0;
+// En la pantalla de inicio se mide la velocidad: si la compu o el celular no llega, arranca con gráficos más bajos y avisa
+const muestras = []; let aviso = false;
+const NIVELES = ['bajos', 'medios'];
+function medirInicio(raw) {
+  if (muestras.length >= 60 || document.hidden || raw > 0.5) return;
+  muestras.push(raw); if (muestras.length < 60) return;
+  const med = muestras.slice(15).sort((a, b) => a - b)[22]; // sin los primeros cuadros, que siempre son lentos
+  if (med > 1 / 38) { Q.lv = med > 1 / 26 ? 0 : 1; Q.prev = med; aviso = true; applyQ(); }
+}
+let avisoT = 0;
+function avisarCalidad(dt) {
+  if (!aviso || st.paused) return;
+  if ((avisoT += dt) < 2.6) return; // después del cartel de la misión
+  aviso = false; if (Q.mode === 'auto' && Q.lv < 2) active().forEach((p) => p.say(`Puse gráficos ${NIVELES[Q.lv]} para que ande más fluido. Se cambia en el menú`));
+}
 function loop(t) {
   requestAnimationFrame(loop);
   const raw = (t - last) / 1000; last = t;
   if (raw <= 0) return;
   tick(Math.min(raw, 0.05)); render();
+  if (!st.started && Q.mode === 'auto') medirInicio(raw);
+  avisarCalidad(raw);
   if (Q.mode === 'auto' && st.started && raw < 0.3) { ft += raw; if (++fn >= 90) {
     const avg = ft / fn; ft = fn = 0;
     // Si bajar la calidad no mejoró nada, la vuelve a subir y no insiste
     if (Q.prev && avg > Q.prev * 0.88) { Q.lv = Math.min(2, Q.lv + 1); Q.stop = true; applyQ(); }
-    else if (!Q.stop && avg > 1 / 38 && Q.lv > 0) { Q.lv--; Q.prev = avg; applyQ(); return; }
+    else if (!Q.stop && avg > 1 / 38 && Q.lv > 0) { Q.lv = avg > 1 / 26 ? 0 : Q.lv - 1; aviso = true; avisoT = 2; Q.prev = avg; applyQ(); return; }
     Q.prev = 0;
   } }
 }

@@ -18,12 +18,12 @@ const SIN = 2 | PESADO | 0b1111111000; // con esto el brazo no choca por el moto
 export const TRUCK_CAP = 8, TANK = 4, SCOOP = 2;
 
 const DEF = [
-  { id: 'excavadora', name: 'Excavadora', model: Q.excavator, mass: 2600, ride: 0.95, speed: 6, acc: 5.5, turn: 1.3, tank: true, w: [[1.25, 1.7], [1.25, -1.7], [-1.25, 1.7], [-1.25, -1.7]],
-    boxes: [[1.6, 0.4, 1.95, 0, 0.6, 0], [1.35, 0.75, 1.6, 0, 1.75, -0.3], [1.6, 0.3, 1.8, 0, 0.5, 0]], top: 3.2, home: [-4, 13.2, Math.PI], cam: [15, 0.55],
-    help: ['Mantené clic: cavar · Clic: soltar', 'Rueda: brazo arriba y abajo'] },
   { id: 'topadora', name: 'Topadora', model: Q.dozer, mass: 3000, ride: 0.95, speed: 7, acc: 8.5, turn: 1.3, tank: true, w: [[1.35, 1.8], [1.35, -1.8], [-1.35, 1.8], [-1.35, -1.8]],
     boxes: [[1.7, 0.7, 2.05, 0, 0.9, 0], [0.85, 0.87, 0.87, 0, 2.63, -0.85], [2.3, 0.5, 0.2, 0, 1.05, 2.9], [0.6, 0.5, 1.1, 0, 1.6, 1.3]], top: 3.5, home: [7, 17, Math.PI], cam: [14, 0.55],
     help: ['Clic: bajar / subir la pala', 'Avanzá para emparejar la tierra'] },
+  { id: 'excavadora', name: 'Excavadora', model: Q.excavator, mass: 2600, ride: 0.95, speed: 6, acc: 5.5, turn: 1.3, tank: true, w: [[1.25, 1.7], [1.25, -1.7], [-1.25, 1.7], [-1.25, -1.7]],
+    boxes: [[1.6, 0.4, 1.95, 0, 0.6, 0], [1.35, 0.75, 1.6, 0, 1.75, -0.3], [1.6, 0.3, 1.8, 0, 0.5, 0]], top: 3.2, home: [-4, 13.2, Math.PI], cam: [15, 0.55],
+    help: ['Mantené clic: cavar · Clic: soltar', 'Rueda: brazo arriba y abajo'] },
   { id: 'volcador', name: 'Camión volcador', model: Q.dumper, mass: 2200, ride: 0.95, speed: 12, acc: 6, turn: 1.2, w: [[1.25, 2.2], [1.25, -2.5], [-1.25, 2.2], [-1.25, -2.5]],
     boxes: [[1.25, 0.4, 3.3, 0, 0.95, 0], [1.15, 0.9, 0.62, 0, 2.05, 1.92], [1.45, 0.1, 2.05, 0, 1.5, -1.05], [0.09, 0.65, 2.05, 1.4, 2.18, -1.05], [0.09, 0.65, 2.05, -1.4, 2.18, -1.05], [1.45, 0.8, 0.09, 0, 2.35, 0.85], [1.55, 0.35, 3.1, 0, 0.6, 0], [1.2, 0.75, 0.6, 0, 1.18, 3.03]], top: 3.4, home: [-11.5, 10.5, -Math.PI / 2], cam: [16, 0.5],
     help: ['Mantené clic: levantar la caja', 'La tierra cae por atrás'] },
@@ -352,6 +352,7 @@ const loc = new C.Vec3(), att = new C.Vec3(), rp = new C.Vec3(), fr = new C.Vec3
 function attachPoint(e, out) { rp.set(0, e.attachY, 0); e.body.quaternion.vmult(rp, rp); return e.body.position.vadd(rp, out); }
 export function release(m, silent) {
   const e = m.cargo; m.cargo = null; m.auto = null;
+  if (m.viaje) { m.alto = m.viaje; m.viaje = 0; }
   if (!e) return;
   e.body.allowSleep = true; e.carrier = null;
   m.hv.set(0, 0, 0); m.hy = Math.min(m.hy + 1.5, m.tip.y - 2);
@@ -441,8 +442,9 @@ function crane(m, aim, inp, dt) {
   else if (tx !== undefined && tx !== null) {
     m.body.pointToLocalFrame(new C.Vec3(tx, m.body.position.y, tz), loc);
     const lz = loc.z - off, e = wrap(Math.atan2(loc.x, lz) - m.ang);
-    m.angV = to(m.angV, ease(e, m.slew, m.slewA), m.slewA * dt);
-    m.radV = to(m.radV || 0, ease(clamp(Math.hypot(loc.x, lz), m.minR, m.maxR) - m.rad, m.reachV, 3), 3 * dt);
+    const lento = m.falta > 0.4 ? 0.3 : 1; // primero sube la pieza y después cruza
+    m.angV = to(m.angV, ease(e, m.slew * lento, m.slewA), m.slewA * dt);
+    m.radV = to(m.radV || 0, ease(clamp(Math.hypot(loc.x, lz), m.minR, m.maxR) - m.rad, m.reachV * lento, 3), 3 * dt);
     m.rad = clamp(m.rad + m.radV * dt, m.minR, m.maxR);
   } else { m.angV = to(m.angV, yieldTo(m), 2.4 * dt); m.radV = 0; }
   m.ang = wrap(m.ang + m.angV * dt);
@@ -472,13 +474,13 @@ function crane(m, aim, inp, dt) {
       m.hy = to(m.hy, att.y, HOIST_AUTO * dt);
       if (Math.abs(m.hy - att.y) < 0.35 && Math.abs(m.hook.y - att.y) < 1.5) {
         const e = m.auto.ent;
-        m.cargo = e; e.carrier = m; e.body.allowSleep = false; e.body.wakeUp(); m.auto = null; m.lift = m.hy + 4; audio.clank();
+        m.cargo = e; e.carrier = m; e.body.allowSleep = false; e.body.wakeUp(); m.auto = null; m.lift = Math.max(m.hy + 4, Math.min(m.alto || 0, m.tip.y - 2)); audio.clank(); // vuelve a la altura del viaje anterior
         hooks.grabbed && hooks.grabbed(e, m);
       }
     }
   } else if (m.lift) { m.hy = to(m.hy, m.lift, HOIST * dt); if (m.hy >= m.lift - 0.01 || (inp && inp.lift)) m.lift = 0; }
   if (inp && inp.lift && lista) m.hy += inp.lift * HOIST * dt;
-  if (m.cargo && hooks.minHook) { const h = hooks.minHook(m.cargo, m); if (h && m.hy < h) m.hy = to(m.hy, h, HOIST_AUTO * dt); }
+  if (m.cargo && hooks.minHook) { const h = hooks.minHook(m.cargo, m); m.falta = h ? h - m.hy : 0; if (h && m.hy < h) m.hy = to(m.hy, h, HOIST_AUTO * dt); if (h) m.viaje = Math.max(m.viaje || 0, m.hy); } else m.falta = 0;
   // guardada, el gancho va recogido bajo la punta y después vuelve a la altura que tenía
   const g = m.fixed ? 0 : suave(m.fold * 2 - 0.6), hy = g > 0 ? m.hy + (m.tip.y - 1.1 - m.hy) * g : m.hy;
   if (lista) m.hy = Math.max(terrain.height(m.hook.x, m.hook.z) + 0.3, Math.min(m.hy, m.tip.y - 1.5));

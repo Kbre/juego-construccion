@@ -64,5 +64,6 @@ export function iniciarTactil({ cv, down, hit, ...camara }) {
 
 // Pantalla completa y acostada. El iPhone no lo permite: ahí se juega igual, con la barra del navegador
 export async function pantallaCompleta() {
+  if (document.fullscreenElement) return;
   try { await document.documentElement.requestFullscreen(); await screen.orientation.lock('landscape'); } catch { /* el navegador no lo permite */ }
 }
