@@ -16,7 +16,7 @@ Se eligen en un menú y se desbloquean al completar la anterior. El progreso que
 | 2 | Escuela | Primero hay que sacar tres árboles y un auto viejo con una grúa. |
 | 3 | Castillo | Hay que demoler un edificio con la bola y llevar los escombros en el camión. |
 | 4 | Rascacielos | El viento mueve la carga: conviene soltar cuando se calma. Al final va una antena. |
-| 5 | Puente | Pilares, tres tramos y una prueba: cruzar con el camión cargado. |
+| 5 | Puente | Pilares, tres tramos, una calle para asfaltar y una prueba: cruzar con el camión cargado. Tiene una máquina propia, la asfaltadora (8): se baja la parte de atrás con el clic y se avanza. El asfalto se carga con el volcador en la planta y se descarga en su tolva; después se alisa con la aplanadora. |
 
 ## Una obra paso a paso
 1. Excavadora (2, mantener el clic hasta que la pala llegue abajo) y camión volcador (3): cargar tierra de la montaña y llevarla al cartel marrón.
@@ -32,7 +32,7 @@ Lo que se termina queda en la ciudad.
 | Manejar | W A S D | Flechas |
 | Apuntar / usar | I J K L / P | Mouse / clic |
 | Subir y bajar | R F (o U O) | Rueda, Re Pág, Av Pág |
-| Cambiar de máquina | 1 a 7 o Tab | M o clic en la barra |
+| Cambiar de máquina | 1 a 7 (8 en el puente) o Tab | M o clic en la barra |
 | Turbo, salto, bocina, enderezar o reparar | Espacio (o Shift, o dos toques a W), X, H, T | Shift derecho (o Enter, o dos toques a ↑), punto, N, B |
 | Cámara | Q E, C (zoom) | Clic derecho |
 | Mirar el objetivo | V | coma |
@@ -51,4 +51,4 @@ G: gravedad lunar. Esc: menú (sumar jugador, sonido, gráficos).
 
 **Choques:** el brazo de la excavadora tiene fuerza limitada: puede correr a otra máquina de a poco, no lanzarla. Los camiones cargados pesan más y tardan más en arrancar. cada cosa responde según su peso. Los conos y pinos salen volando, un auto frena bastante y un árbol te para en seco. Los árboles se arrancan con un golpe a turbo, con varios golpes fuertes o con una grúa.
 
-Los controles táctiles están en `src/tactil.js`: cada botón aprieta la tecla equivalente del jugador 1. Los modelos de las máquinas están en `src/maquinas.js`. El paisaje del horizonte, que sale al azar en cada misión, está en `src/horizonte.js`. El daño y la reparación (roces: nada; choques sin turbo: poco; con turbo: mucho) están en `src/danio.js`, y los autos y los pedazos en `src/autos.js`.
+Los controles táctiles están en `src/tactil.js`: cada botón aprieta la tecla equivalente del jugador 1. Los modelos de las máquinas están en `src/maquinas.js`. El paisaje del horizonte, que sale al azar en cada misión, está en `src/horizonte.js`. La calle del puente, la planta y las ayudas para asfaltar están en `src/calle.js`. El daño y la reparación (roces: nada; choques sin turbo: poco; con turbo: mucho) están en `src/danio.js`, y los autos y los pedazos en `src/autos.js`.

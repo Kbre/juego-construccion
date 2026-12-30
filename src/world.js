@@ -63,7 +63,7 @@ const embiste = (m) => (m.isMachine && !m.fixed ? (12 / m.speed) * (m.input && m
 // Las máquinas súper pesadas, embistiendo con turbo, rompen los objetos de un solo golpe
 export const APLASTA = { aplanadora: 3, topadora: 3, grua: 3, excavadora: 1.4 };
 // Cuánto sufre cada máquina según dónde recibe el golpe: [frente, costado, cola]. El rodillo y la pala rompen pero no se rompen
-const CORAZA = { aplanadora: [0, 1.1, 1.2], topadora: [0, 0.9, 1.1], excavadora: [0.9, 1, 0.5], volcador: [1.2, 1, 0.5], cemento: [1.2, 1, 0.8], grua: [0.8, 1.2, 0.6] };
+const CORAZA = { aplanadora: [0, 1.1, 1.2], topadora: [0, 0.9, 1.1], excavadora: [0.9, 1, 0.5], volcador: [1.2, 1, 0.5], cemento: [1.2, 1, 0.8], grua: [0.8, 1.2, 0.6], asfaltadora: [0.4, 1, 0.6] };
 const lq = new C.Vec3(), lp = new C.Vec3();
 function lado(m, x, z) { // 0 frente, 1 costado, 2 cola
   m.body.pointToLocalFrame(lq.set(x, m.body.position.y, z), lp); const h = m.w[0];

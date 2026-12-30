@@ -2,9 +2,10 @@
 import * as THREE from 'three';
 import * as M from './models.js';
 import { C, terrain, ents, scene, G, addEntity, plant, removeEntity, boxShape, boxCorners, setStatic, setDynamic, uproot, puff, CONFETI } from './world.js';
-import { machines, byId, hooks, release, sendHome, DUMP, MIX, TRUCK_CAP, TABLERO } from './machines.js';
+import { machines, byId, hooks, release, sendHome, DUMP, MIX, PLANTA, TRUCK_CAP, TABLERO } from './machines.js';
 import { lecciones, quitarAro } from './aprender.js';
 import { nombre } from './danio.js';
+import { calle, abrirCalle, verCalle, ayuda } from './calle.js';
 import { proxima, usa, TOTAL } from './turnos.js';
 import { SITE } from './terrain.js';
 import { audio } from './audio.js';
@@ -16,7 +17,7 @@ export const OBRAS = [
   { name: 'Escuela', despejar: true, nx: 2, nz: 2, ny: 2, roof: 'plano', tierra: 8, cols: ['#7cc7f2', '#f28fb0'], txt: 'Sacá los árboles y el auto viejo con la grúa.' },
   { name: 'Castillo', demoler: true, nx: 3, nz: 2, ny: 2, roof: 'castillo', tierra: 8, cols: ['#c3cbd6', '#a9b4c4'], txt: 'Demolé el edificio viejo y llevate los escombros.' },
   { name: 'Rascacielos', viento: true, antena: true, nx: 2, nz: 2, ny: 4, roof: 'rascacielos', tierra: 12, cols: ['#6ad0b3', '#8aa7f5', '#f2b56b', '#c79af0'], txt: 'Apilá con viento y poné la antena arriba de todo.' },
-  { name: 'Puente', puente: true, nx: 2, nz: 2, ny: 1, tierra: 6, cols: ['#c4cbd1'], txt: 'Armá un puente y cruzalo con el camión cargado.' },
+  { name: 'Puente', puente: true, nx: 2, nz: 2, ny: 1, tierra: 6, cols: ['#c4cbd1'], txt: 'Armá un puente, asfaltá la calle y cruzá con el camión cargado.' },
 ];
 export const ULTIMA = OBRAS.length - 1;
 /* Progreso guardado: max = última misión desbloqueada; hechas = las terminadas */
@@ -32,6 +33,7 @@ const Y0 = 0.08, NOROT = new C.Quaternion();
 export const obra = { n: 0, def: null, slots: [], roofSlot: null, extra: [], items: [], lec: 0, dirt: 0, level: 0, siteReady: false, done: false, onDone: null };
 let toastAll = () => {}; // toastAll(texto, i): sin i, a los dos
 export const setToast = (f) => { toastAll = f; };
+hooks.avisar = (t) => toastAll(t);
 
 const slab = new THREE.Mesh(new THREE.BoxGeometry(SITE * 2, 0.2, SITE * 2), new THREE.MeshLambertMaterial({ color: '#cdd3d8' }));
 slab.position.y = Y0 - 0.1; slab.receiveShadow = true; scene.add(slab);
@@ -121,7 +123,7 @@ function placedOne(e) {
   if (e.kind === 'antena') return finish();
   audio.good();
   if (e.kind === 'techo') toastAll('¡Techo listo! Falta la antena');
-  else if (e.kind === 'puente') armado() && toastAll('¡Puente armado! Ahora hay que probarlo');
+  else if (e.kind === 'puente') armado() && toastAll('¡Puente armado! Ahora hay que asfaltar la calle');
   else if (wallsUp()) toastAll(d.puente ? '¡Pilares listos! Ahora los tramos' : '¡Paredes listas! Ahora falta el techo');
 }
 /* Lugar ocupado: algo (que no sea parte del edificio) se mete en el espacio de la pieza */
@@ -215,11 +217,12 @@ function puente(dt) {
   const L = [...obra.extra, ...city.flatMap((c) => c.extra)].filter((s) => s.ent && s.ent.kind === 'puente' && !s.ent.tween);
   if (L.length !== terrain.decks.length) { terrain.decks = L.map((s) => ({ x0: s.x - M.TR.l / 2 - 0.1, x1: s.x + M.TR.l / 2 + 0.1, z0: s.z - 3.2, z1: s.z + 3.2, y: s.y + 0.25 })); for (const e of ents) if (e.mass) e.body.wakeUp(); }
   if (!obra.def.puente || !obra.siteReady) return;
+  if (obra.extra.length) verCalle(obra.extra.filter((s) => s.ent && !s.ent.tween).length);
   for (const m of machines) if (!m.fixed && Math.abs(m.v) > 0.5) { const p = m.body.position; if (Math.abs(p.x) < 4.6 && Math.abs(p.z) < 7 && p.y < 0.4 && Math.random() < dt * 25) puff(p.x, -0.3, p.z, 3, ['#bfe6fa', '#ffffff'], { speed: 3, size: 0.22, spread: 2.5 }); }
-  if (obra.done || !armado()) return;
+  if (obra.done || !armado() || !calle.lista) return;
   const vo = byId.volcador, p = vo.body.position, en = Math.abs(p.z) < 3.4 && p.y > 1.6, arriba = en && Math.abs(p.x) < 5.3, c = obra.cruce;
   if (arriba && !c) { obra.cruce = { s: Math.sign(p.x) }; audio.creak(); if (vo.load < 3.9) toastAll('¡El camión tiene que ir cargado!'); }
-  else if (!arriba && c) { obra.cruce = null; if (en && Math.sign(p.x) === -c.s) { if (vo.load >= 3.9) { toastAll('¡El puente aguanta!'); finish(); } else toastAll('Cargá 4 de tierra y cruzá otra vez'); } }
+  else if (!arriba && c) { obra.cruce = null; if (en && Math.sign(p.x) === -c.s) { if (vo.load >= 3.9) { toastAll('¡El puente aguanta!'); finish(); } else toastAll('Cargá el camión hasta la mitad y cruzá otra vez'); } }
 }
 function breakOff(e, v) {
   if (e.kind === 'viejo') return demoler(e, v);
@@ -265,12 +268,12 @@ export function startObra(n) {
   obra.items.forEach(sacar); ents.filter((e) => LOOSE.includes(e.kind) && !e.slot).forEach(sacar); ents.filter((e) => e.kind === 'viejo').forEach(sacar);
   G.breakQueue.length = 0; quitarAro(); agua.visible = false;
   const { volcador: vo, excavadora: ex, topadora: to, cemento: ce } = byId;
-  Object.assign(vo, { load: 0, rub: 0 }); Object.assign(ex, { bucketLoad: 0, rub: 0 }); Object.assign(to, { carried: 0, blade: false }); ce.tank = 1.5;
+  Object.assign(vo, { load: 0, rub: 0, asf: false }); Object.assign(ex, { bucketLoad: 0, rub: 0 }); Object.assign(to, { carried: 0, blade: false }); ce.tank = 1.5;
   const d = (obra.def = OBRAS[n]);
   Object.assign(obra, { n, slots: makeSlots(d), extra: makeExtra(d), items: [], roofSlot: { x: 0, z: 0, y: Y0 + d.ny * BH + 0.6, ent: null }, dirt: 0, level: 0, siteReady: false, done: false, party: 0, cruce: null, apilando: false,
     despejado: !d.despejar, demolido: !d.demoler, esc: 0, escTot: 0, perdido: 0, empuje: 0, lec: 0, pausa: 0 });
   slab.visible = false;
-  terrain.roughSite(n, d.demoler);
+  terrain.roughSite(n, d.demoler); abrirCalle(!!d.puente);
   machines.forEach((m) => { sendHome(m); m.alto = m.viaje = 0; });
   for (const e of ents) if (e.mass && terrain.inSite(e.body.position.x, e.body.position.z, 2)) { e.body.position.y += 2.8; e.body.wakeUp(); }
   if (d.despejar) { [[3.6, 4.6], [6, 0.4], [0.4, -6.2]].forEach(([x, z]) => plant(item('arbol', x, z), 17, true)); item('autoViejo', 1, 0.2, 0.7); }
@@ -423,7 +426,7 @@ export function steps(i = 0) {
   const x = obra.extra.filter((s) => s.ent).length;
   if (d.roof) st.push({ id: 'techo', t: 'Poner el techo', p: obra.done || obra.roofSlot.ent ? 1 : 0, n: '' });
   if (d.antena) st.push({ id: 'antena', t: 'Colocar la antena', p: obra.done ? 1 : 0, n: '' });
-  if (d.puente) st.push({ id: 'tramos', t: 'Apoyar los tramos', p: obra.done ? 1 : x / 3, n: `${x}/3` }, { id: 'cruce', t: 'Cruzar con el camión cargado', p: obra.done ? 1 : 0, n: '' });
+  if (d.puente) st.push({ id: 'tramos', t: 'Apoyar los tramos', p: obra.done ? 1 : x / 3, n: `${x}/3` }, { id: 'asfalto', t: 'Asfaltar la calle', p: obra.done ? 1 : calle.asf, n: `${Math.floor(calle.asf * 100)}%` }, { id: 'alisar', t: 'Alisar el asfalto', p: obra.done || calle.lista ? 1 : Math.min(0.99, calle.lis / 0.8), n: '' }, { id: 'cruce', t: 'Cruzar con el camión cargado', p: obra.done ? 1 : 0, n: '' });
   return st;
 }
 // Próxima ayuda: texto + lugar que señala la flecha
@@ -460,7 +463,8 @@ export function hint(cur) {
   if (!obra.siteReady) return go(to, to.blade ? { text: 'Empujá la tierra naranja hasta las partes azules', at: { x: 0, y: 5, z: 0 } } : { text: 'Hacé clic para bajar la pala', at: at(to) });
   if (rafaga > 0.55 && torre.cargo && on(torre)) return { text: '¡Ráfaga de viento! Esperá a que se calme para soltar', at: null };
   if (S.apilar >= 1) {
-    if (S.tramos >= 1) return go(vo.load >= 3.9 || !on(ex) ? vo : ex, vo.load >= 3.9 ? { text: 'Cruzá el puente con el camión cargado', at: { x: vo.body.position.x < 0 ? 9 : -9, y: 5, z: 0 } } : on(vo) ? { text: `Falta cargarlo: subite a la excavadora (tecla ${ex.num}) y ponele 4 de tierra`, at: at(ex) } : { text: ex.bucketLoad > 0.1 ? 'Hacé clic sobre el camión para soltar la tierra' : 'Cavá en el pasto, cerca del camión', at: at(vo) });
+    if (S.tramos >= 1 && S.alisar < 1) return ayuda(go, on, at);
+    if (S.tramos >= 1) return go(vo, vo.load >= 3.9 ? { text: 'Cruzá el puente con el camión cargado', at: { x: vo.body.position.x < 0 ? 9 : -9, y: 5, z: 0 } } : { text: 'Cargá el camión en la planta de asfalto', at: { ...PLANTA, y: 10 } });
     const k = S.tramos < 1 ? 'puente' : S.techo < 1 ? 'techo' : 'antena', nm = { puente: 'el tramo', techo: 'el techo', antena: 'la antena' }[k], r = ents.find((e) => e.kind === k && !e.slot);
     return go(torre, torre.cargo && torre.cargo.kind === k ? { text: `Soltá ${nm} en el lugar verde`, at: { x: 0, y: obra.def.ny * BH + 6, z: 0 } } : { text: `Hacé clic en ${nm} para agarrar${k === 'antena' ? 'la' : 'lo'}`, at: r ? at(r, 6) : null });
   }

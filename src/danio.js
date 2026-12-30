@@ -63,7 +63,7 @@ function romper(e) {
 }
 
 /* ---------- Máquinas averiadas ---------- */
-const CAE = { excavadora: ['stick'], topadora: ['blade'], volcador: ['bed'], cemento: ['drum'], grua: ['boom'], aplanadora: ['drum'] };
+const CAE = { excavadora: ['stick'], topadora: ['blade'], volcador: ['bed'], cemento: ['drum'], grua: ['boom'], aplanadora: ['drum'], asfaltadora: ['plancha'] };
 function vestir(m) { // de limpia a sucia y a quemada
   const k = m.rota ? 2 : m.vida < 0.7 ? 1 : 0; if (k === (m.traje || 0)) return; m.traje = k;
   m.mesh.traverse((o) => { if (!o.isMesh) return; o.userData.m0 = o.userData.m0 || o.material; const a = o.userData.m0; o.material = a === mat ? [mat, sucio, quemado][k] : a === glassMat && k === 2 ? vidrioRoto : a; });

@@ -214,3 +214,29 @@ export function roller() {
     prof([[-0.3, 1.7], [-0.02, 1.7], [-0.02, 2.2], [-0.2, 2.35]], 0.7, c), bar([0, 2.25, -0.2], [0, 2.45, -0.45], 0.06, DARK), cyl(0.2, 0.2, 0.05, DARK, [0, 2.47, -0.47], [-0.7, 0, 0], 16)], root);
   return { root, wheels: w, wheelR: 1.0, steerN: 0, front, drum, drumR: 0.95 };
 }
+
+/* ---------- Asfaltadora y planta de asfalto (solo en la misión del puente) ---------- */
+export const ASFALTO = '#2f3338';
+export function paver() {
+  const root = new THREE.Group(), c = '#17a9a4', c2 = '#0f8783', tr = tracks(root, 1.0, 3.6, 0.9, 0.55);
+  // Tolva: cada costado y su borde amarillo salen del mismo perfil, así quedan siempre alineados
+  const ala = (s) => { const q = (l) => l.map(([x, y]) => [s * x, y]), z = 2.05, L = 2.1; return [sect(q([[1.24, 0.72], [1.36, 0.72], [1.8, 1.72], [1.68, 1.72]]), L, c, [0, 0, z]), sect(q([[1.64, 1.72], [1.84, 1.72], [1.88, 1.84], [1.68, 1.84]]), L + 0.06, HAZ, [0, 0, z])]; };
+  part([box(1.9, 0.55, 4.2, DARK, [0, 0.95, -0.1], undefined, 0.06), box(2.3, 0.95, 1.9, c, [0, 1.65, -0.55], undefined, 0.1), ...grille(1.3, 0.45, 0, 1.85, 0.42, 4), ...exhaust(0.85, 2.1, 0.1, 0.7),
+    prof([[1.0, 0.75], [3.1, 0.55], [3.1, 0.7], [1.0, 0.95]], 2.7, DARK), ...ala(1), ...ala(-1), sect([[-1.36, 0.72], [1.36, 0.72], [1.8, 1.72], [-1.8, 1.72]], 0.12, c2, [0, 0, 1.0]),
+    ...[-0.7, 0.7].map((x) => cyl(0.17, 0.17, 0.5, STEEL, [x, 0.55, 3.2], Z, 12)), b0(2.2, 0.14, 0.14, DARK, [0, 0.55, 3.08]),
+    b0(2.5, 0.12, 1.5, GREY, [0, 2.18, -1.35]), box(0.6, 0.6, 0.16, DARK, [-0.55, 2.75, -1.85], undefined, 0.05), box(0.6, 0.16, 0.55, DARK, [-0.55, 2.42, -1.6], undefined, 0.05), b0(0.3, 0.2, 0.3, GREY, [-0.55, 2.3, -1.6]), prof([[-0.95, 2.2], [-0.6, 2.2], [-0.6, 3.0], [-0.8, 3.05]], 1.9, c2), cyl(0.2, 0.2, 0.05, DARK, [-0.55, 3.02, -1.05], [-0.6, 0, 0], 16), bar([-0.55, 3.0, -1.03], [-0.55, 2.9, -0.8], 0.06, DARK),
+    ...[-1.12, 1.12].flatMap((x) => [bar([x, 2.2, -0.7], [x, 4.0, -0.75], 0.08, DARK), bar([x, 2.2, -2.0], [x, 4.0, -1.95], 0.08, DARK), bar([x, 2.85, -0.95], [x, 2.85, -1.98], 0.05, HAZ)]), box(2.6, 0.13, 1.8, c, [0, 4.05, -1.35], undefined, 0.05), cyl(0.12, 0.14, 0.18, '#ff8a1f', [0.8, 4.2, -1.8]), ...lights(0.9, 3.85, -0.5), ...[-1, 1].map((s) => cyl(0.16, 0.16, 0.7, DARK, [s * 1.2, 0.95, 0.35], Z, 14))], root);
+  // Parte trasera: brazos y plancha. Gira desde los brazos: baja para asfaltar y sube para andar
+  const plancha = part([...[-1, 1].flatMap((s) => [bar([s * 1.55, 0, 0], [s * 1.55, -0.5, -3.3], 0.18, c2, 0.26), b0(0.12, 0.5, 1.1, HAZ, [s * 2.2, -0.63, -3.35])]), box(4.3, 0.42, 0.75, c, [0, -0.62, -3.35], undefined, 0.05), ...stripes(4.2, -0.33, -3.73, 13), b0(4.3, 0.06, 0.5, GREY, [0, -0.15, -3.5]), b0(4.2, 0.18, 0.1, DARK, [0, -0.27, -3.3]), cyl(0.2, 0.2, 4.1, STEEL, [0, -0.55, -2.8], Z, 12), ...rail(-2.05, 2.05, -3.72, -3.3, -0.15)], root, [0, 0.95, 0.35]);
+  const heap = part([ball(1, ASFALTO, [0, 0, 0], 16)], root, [0, 0.85, 2.05]);
+  return { root, tracks: tr, plancha, heap, bajar: (k) => { plancha.rotation.x = 0.14 * (1 - k); } };
+}
+// El camión se carga debajo de la torre, en [0, 0]
+export function planta() {
+  const c = '#17a9a4', X0 = -6.6, r = [cyl(1.05, 1.05, 6, '#e9eef2', [X0, 3.0, -2.2], [0, 0, Math.PI / 2 - 0.14], 24), ...[-1.8, 1.8].map((x) => cyl(1.14, 1.14, 0.3, DARK, [X0 + x, 3 + x * 0.14, -2.2], [0, 0, Math.PI / 2 - 0.14], 24)), b0(4.9, 0.22, 1.7, GREY, [X0, 1.75, -2.2])];
+  for (const x of [-2.1, 2.1]) for (const z of [-2.9, -1.5]) r.push(b0(0.25, 1.9, 0.25, GREY, [X0 + x, 0.9, z]));
+  for (const x of [-3.2, 3.2]) for (const z of [-1.3, 1.3]) r.push(b0(0.34, 5.2, 0.34, GREY, [x, 2.6, z])); for (const x of [-3.2, 3.2]) r.push(b0(0.2, 0.2, 2.6, GREY, [x, 4.3, 0]));
+  r.push(box(6.8, 0.4, 3.2, GREY, [0, 5.25, 0], undefined, 0.05), box(5.1, 3.0, 3.4, c, [0, 6.9, 0], undefined, 0.1), b0(5.2, 0.3, 3.5, '#ffffff', [0, 7.6, 0]), cyl(1.6, 0.6, 1.0, DARK, [0, 4.75, 0], undefined, 20), ...rail(-2.4, 2.4, -1.6, 1.6, 8.4), bar([-3.7, 3.4, -2.2], [-1.6, 8.6, -1.2], 0.6, HAZ, 0.45), cyl(0.42, 0.5, 8.6, STEEL, [X0 - 4.1, 4.3, -2.2], undefined, 16), cyl(0.47, 0.47, 0.7, '#e8453c', [X0 - 4.1, 8.1, -2.2], undefined, 16), box(1.3, 3.0, 1.8, '#0f8783', [X0 - 3.5, 1.5, -2.2], undefined, 0.08));
+  [[-1.9, '#b9a07a'], [0.4, '#8d969f']].forEach(([x, k]) => r.push(cyl(1.2, 0.5, 1.2, HAZ, [X0 + x, 2.2, 1.2], [0, Math.PI / 4, 0], 4), ball(0.72, k, [X0 + x, 2.62, 1.2], 10), ...[-0.55, 0.55].map((q) => b0(0.16, 1.9, 0.16, GREY, [X0 + x + q, 0.95, 1.2]))));
+  return part(r);
+}

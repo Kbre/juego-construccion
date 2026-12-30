@@ -1,4 +1,4 @@
-// Las 7 máquinas: manejo arcade + herramienta que sigue el punto al que apunta el jugador.
+// Las 7 máquinas y la asfaltadora, que solo está en la misión del puente: manejo arcade + herramienta que sigue el punto al que apunta el jugador.
 import * as THREE from 'three';
 import * as M from './models.js';
 import * as Q from './maquinas.js';
@@ -12,9 +12,9 @@ const to = (v, t, d) => (v < t ? Math.min(t, v + d) : Math.max(t, v - d));
 const V = () => new THREE.Vector3();
 export const machines = [];
 export const hooks = {}; // funciones que define el módulo de misiones
-export const DUMP = { x: -30, z: 10, r: 7 }, MIX = { x: 28, z: 6, r: 4.5 };
+export const DUMP = { x: -30, z: 10, r: 7 }, MIX = { x: 28, z: 6, r: 4.5 }, PLANTA = { x: -28, z: -9, r: 4.5 }, TOLVA = 5; // TOLVA: cuánto asfalto entra en la asfaltadora
 export const TABLERO = 1 << 21; // grupo del piso de los puentes
-const SIN = 2 | PESADO | 0b1111111000; // con esto el brazo no choca por el motor: lo resuelve empujar()
+const SIN = 2 | PESADO | 0b11111111000; // con esto el brazo no choca por el motor: lo resuelve empujar()
 export const TRUCK_CAP = 8, TANK = 4, SCOOP = 2;
 
 const DEF = [
@@ -38,8 +38,12 @@ const DEF = [
   { id: 'aplanadora', name: 'Aplanadora', model: Q.roller, mass: 2800, ride: 0.95, speed: 7, acc: 5.5, turn: 1.2, w: [[1.2, 1.8], [1.05, -1.5], [-1.2, 1.8], [-1.05, -1.5]],
     boxes: [[1.4, 0.5, 2.6, 0, 0.95, 0], [0.72, 0.5, 1.4, 0, 1.55, -1.65], [0.95, 0.95, 0.85, 0, 2.65, -0.72]], top: 3.6, home: [17, 13, -2.2], cam: [14, 0.55],
     help: ['Pasá por arriba para alisar', 'Sirve para los últimos retoques'] },
+  { id: 'asfaltadora', name: 'Asfaltadora', model: Q.paver, solo: true, mass: 3200, ride: 0.95, speed: 5.5, acc: 5, turn: 1, tank: true, w: [[1.1, 1.7], [1.1, -1.7], [-1.1, 1.7], [-1.1, -1.7]],
+    boxes: [[1.45, 0.45, 2, 0, 0.9, 0], [1.15, 0.5, 0.95, 0, 1.65, -0.55], [1.2, 0.9, 0.85, 0, 3.15, -1.35], [1.65, 0.5, 0.9, 0, 1.2, 1.95], [2.2, 0.3, 0.45, 0, 1, -3]], top: 4.1, home: [-20.5, 0, Math.PI / 2], cam: [15, 0.6],
+    help: ['Clic: bajar / subir la parte de atrás', 'Abajo y avanzando, asfalta'] },
 ];
 
+const ASFALTO = Q.ASFALTO, asfMat = new THREE.MeshPhongMaterial({ color: ASFALTO, shininess: 30, specular: 0x222222 });
 const ropeMat = new THREE.MeshBasicMaterial({ color: '#30343a' });
 DEF.forEach((d, i) => {
   const mdl = d.model(), g = new THREE.Group();
@@ -83,10 +87,12 @@ DEF.forEach((d, i) => {
     m.limbs = [limb(m, [0.4, 0.45, 8])]; m.punta = { p: new C.Vec3(0, 20, 0), r: 0.4, s: 0.03 }; m.contacts.push(m.punta);
     Object.assign(m, { fold: 1, andando: 0, cae: 0, riesgo: 0, peso: 0, volc: false });
   }
-  machines.push(m);
+  machines.push(m); if (d.id === 'asfaltadora') Object.assign(m, { plancha: false, baja: 0 });
 });
 export const byId = Object.fromEntries(machines.map((m) => [m.id, m]));
-DEF.forEach((d, i) => { machines[i].tracked = d.tank === true; });
+DEF.forEach((d, i) => { machines[i].tracked = d.tank === true; if (d.solo) { machines[i].tank = 0; removeEntity(machines[i]); } });
+export const todas = [...machines]; machines.pop(); // la asfaltadora entra y sale con su misión (ver calle.js)
+hooks.ponerCuerpo = (m) => { world.addBody(m.body); m.body.aabbNeedsUpdate = true; };
 
 export function sendHome(m) {
   hooks.sana && hooks.sana(m);
@@ -332,7 +338,7 @@ function drive(m) {
   if (up.y < 0.35 || !(m.ground >= 2 || m.bodyGround)) return;
   // Todo cambio de velocidad tiene un límite (motor, frenos y agarre), así se siente la masa
   const g = -G.gravity, k = m.ground >= 3 || m.bodyGround ? 1 : 0.4;
-  const max = m.speed * (turbo ? 2 : 1) * (m.blade ? 0.75 : 1) * (t < 0 ? 0.7 : 1), goal = t * max;
+  const max = m.speed * (turbo ? 2 : 1) * (m.blade ? 0.75 : m.plancha ? 0.45 : 1) * (t < 0 ? 0.7 : 1), goal = t * max;
   const lim = !t ? (!m.player ? 0.6 * g : m.tracked ? 0.45 * g : Math.abs(v) > 1 ? 0.45 * g : 0.6 * g) // sin acelerar sigue rodando un poco
       : goal * v < 0 ? 0.6 * g : m.acc * carga * (turbo ? 1.7 : 1);
   b.velocity.addScaledVector(clamp(goal - v, -lim * DT, lim * DT) * k, f, b.velocity);
@@ -532,7 +538,8 @@ function excavate(m, aim, inp, dt, say) {
   let ax = aim && aim.x, az = aim && aim.z, ay = aim ? aim.y : 0;
   if (aim && m.bucketLoad > 0.1 && overBed(ax, az)) { const c = bedCenter(); ax = c.x; az = c.z; ay = c.y + 0.9; }
   if (inp && inp.lift) m.hover = clamp(m.hover + inp.lift * 5 * dt, 0.3, 6);
-  if (inp && inp.click && m.phase === 'libre') { m.phase = m.bucketLoad > 0.1 ? 'soltar' : 'bajar'; m.pt = 0; }
+  if (inp && inp.click && m.phase === 'libre' && m.bucketLoad > 0.1 && overBed(ax, az) && byId.volcador.asf && byId.volcador.load > 1) { audio.bad(); say('El camión tiene asfalto: primero descargalo'); }
+  else if (inp && inp.click && m.phase === 'libre') { m.phase = m.bucketLoad > 0.1 ? 'soltar' : 'bajar'; m.pt = 0; }
   if (aim && m.phase === 'libre') {
     m.body.pointToLocalFrame(new C.Vec3(ax, ay, az), loc);
     const e = wrap(Math.atan2(loc.x, loc.z) - m.ang);
@@ -565,7 +572,7 @@ function excavate(m, aim, inp, dt, say) {
     m.pt += dt; m.curl = to(m.curl, -0.7, 8 * dt);
     if (m.pt > 0.28 && m.bucketLoad > 0) {
       const x = tp.x, z = tp.z, T = byId.volcador; let v = m.bucketLoad;
-      if (overBed(x, z)) { const a = Math.min(v, TRUCK_CAP - T.load); if (m.rub) { T.rub = (T.rub || 0) + a; m.rub -= a; } T.load += a; v -= a; T.body.wakeUp(); if (v > 0.3) say('¡Camión lleno! Llevalo a descargar'); }
+      if (overBed(x, z)) { if (T.load <= 1) T.asf = false; const a = Math.min(v, TRUCK_CAP - T.load); if (m.rub) { T.rub = (T.rub || 0) + a; m.rub -= a; } T.load += a; v -= a; T.body.wakeUp(); if (v > 0.3) say('¡Camión lleno! Llevalo a descargar'); }
       if (m.rub > 0.05) { hooks.rubble(x, tp.y - 0.5, z, Math.round(m.rub)); v = 0; }
       m.rub = 0;
       if (v > 0.05) { terrain.deposit(x, z, 1.8, v); hooks.dirtAt && hooks.dirtAt(x, z, v); }
@@ -625,8 +632,20 @@ function rollFlat(m) {
   }
 }
 const bq = new C.Quaternion();
-function dumpBed(m, inp, dt) {
-  const was = m.bed;
+const boca = new C.Vec3(), cola = new C.Vec3();
+// La cola del camión contra la tolva de la asfaltadora
+function enTolva(m) {
+  const a = byId.asfaltadora; if (a.gone || a.rota) return null;
+  a.body.pointToWorldFrame(boca.set(0, 0.3, 2.4), boca); m.body.pointToWorldFrame(cola.set(0, 0.3, -3.6), cola);
+  const d = boca.distanceTo(cola); m.lejos = d >= 2.4 && m.asf; return d < (m.asf ? 9 : 2.4) ? a : null; // cerca pero sin llegar: no tira el asfalto
+}
+function dumpBed(m, inp, dt, say) {
+  const was = m.bed, b = m.body.position;
+  if (!m.load) m.asf = false;
+  if (!byId.asfaltadora.gone && Math.hypot(b.x - PLANTA.x, b.z - PLANTA.z) < PLANTA.r && m.bed < 0.1 && m.load < TRUCK_CAP) { // debajo de la planta
+    if (m.load > 0.3 && !m.asf) { if (G.time > (m.avisoP || 0)) { m.avisoP = G.time + 4; audio.bad(); say('Hay tierra en la caja: primero descargala'); } }
+    else { m.asf = true; m.load = Math.min(TRUCK_CAP, m.load + 2.4 * dt); m.body.wakeUp(); const q = ahead(m, -1); puff(q.x, q.y + 2.6, q.z, 1, ASFALTO, { size: 0.3, spread: 0.7, vy: -3 }); if (Math.random() < 0.08) audio.dig(); if (m.load >= TRUCK_CAP) { audio.good(); say('¡Camión lleno de asfalto!'); } }
+  }
   m.bed = to(m.bed, inp && inp.hold ? 0.95 : 0, (inp && inp.hold ? 0.8 : 1.1) * dt);
   if (m.bed !== was) {
     m.body.wakeUp(); bq.setFromAxisAngle(C.Vec3.UNIT_X, -m.bed);
@@ -634,11 +653,16 @@ function dumpBed(m, inp, dt) {
     [[0, 0, 1.95], [1.4, 0.68, 1.95], [-1.4, 0.68, 1.95], [0, 0.85, 3.85]].forEach((o, i) => { const v = bq.vmult(new C.Vec3(...o)); v.vadd(piv, m.body.shapeOffsets[i + 2]); m.body.shapeOrientations[i + 2].copy(bq); });
     m.body.updateBoundingRadius(); m.body.aabbNeedsUpdate = true;
   }
-  if (m.bed > 0.4 && m.load > 0) {
+  const tol = m.bed > 0.4 && m.load > 0 && enTolva(m);
+  if (tol) {
+    const v = m.asf && !m.lejos ? Math.min(m.load, TOLVA - tol.tank, 2.6 * dt) : 0;
+    if (v > 0) { tol.tank += v; tol.body.wakeUp(); m.load = m.load - v < 0.02 ? 0 : m.load - v; puff(boca.x, boca.y + 0.6, boca.z, 1, ASFALTO, { size: 0.32, spread: 1.6 }); if (Math.random() < 0.1) audio.dig(); if (tol.tank > TOLVA - 0.01) { tol.tank = TOLVA; audio.good(); say('¡Tolva llena!'); } }
+    else if (G.time > (m.avisoP || 0) && (!m.asf || m.lejos)) { m.avisoP = G.time + 3; audio.bad(); say(m.asf ? 'Falta poco: acercá más la cola a la tolva' : 'La asfaltadora necesita asfalto, no tierra'); }
+  } else if (m.bed > 0.4 && m.load > 0) {
     const v = Math.min(m.load, 4.5 * dt), q = ahead(m, -5), r0 = (m.rub || 0) * (v / m.load); m.rub = (m.rub || 0) - r0; m.spillR = (m.spillR || 0) + r0; m.load = m.load - v < 0.02 ? 0 : m.load - v;
     m.spill = (m.spill || 0) + v;
-    if (m.spill > 0.25 || !m.load) { terrain.deposit(q.x, q.z, 2.4, m.spill); hooks.dirtAt && hooks.dirtAt(q.x, q.z, m.spill, m.spillR); m.spill = m.spillR = 0; audio.hiss(0.2, 600, 0.25); }
-    const r = ahead(m, -3.6); puff(r.x, r.y + 0.5, r.z, 1, '#8f5f38', { size: 0.35, spread: 2 });
+    if (m.spill > 0.25 || !m.load) { terrain.deposit(q.x, q.z, 2.4, m.spill, m.asf ? 1 : 0); !m.asf && hooks.dirtAt && hooks.dirtAt(q.x, q.z, m.spill, m.spillR); m.spill = m.spillR = 0; audio.hiss(0.2, 600, 0.25); }
+    const r = ahead(m, -3.6); puff(r.x, r.y + 0.5, r.z, 1, m.asf ? ASFALTO : '#8f5f38', { size: 0.35, spread: 2 });
   }
 }
 function mixCement(m, aim, inp, dt, say) {
@@ -704,8 +728,12 @@ export function updateMachine(m, player, dt) {
   if (!m.fixed && (m.ground || m.bodyGround) && (Math.abs(m.slip) > 2.5 || Math.abs(m.v) > 9) && Math.random() < 0.4) puff(m.body.position.x, m.body.position.y - 0.7, m.body.position.z, 1, '#e6cfa8', { size: 0.35, spread: 2.6, speed: 1, g: 1 });
   if (m.id === 'excavadora') excavate(m, aim, inp, dt, say);
   else if (m.id === 'topadora') { p.lift(m.bladeY); p.heap.visible = m.carried > 0.3; const h = Math.min(1, m.carried / 8); p.heap.scale.set(2.1, 0.25 + h * 0.8, 0.4 + h * 0.7); }
-  else if (m.id === 'volcador') { dumpBed(m, inp, dt); p.bed.rotation.x = -m.bed; p.heap.visible = m.load > 0.05; const h = m.load / TRUCK_CAP; p.heap.scale.set(1.28, 0.2 + h * 1.3, 1.75); }
-  else if (m.id === 'cemento') mixCement(m, aim, inp, dt, say);
+  else if (m.id === 'volcador') { dumpBed(m, inp, dt, say); p.heap.material = m.asf ? asfMat : p.heap.material === asfMat ? M.mat : p.heap.material; p.bed.rotation.x = -m.bed; p.heap.visible = m.load > 0.05; const h = m.load / TRUCK_CAP; p.heap.scale.set(1.28, 0.2 + h * 1.3, 1.75); }
+  else if (m.id === 'asfaltadora') {
+    if (inp && inp.click) { m.plancha = !m.plancha; audio.clank(); if (m.plancha && m.tank <= 0) say('La tolva está vacía: traé asfalto con el camión volcador'); }
+    m.baja = to(m.baja, m.plancha ? 1 : 0, 1.4 * dt); p.bajar(m.baja);
+    const h = m.tank / TOLVA; p.heap.visible = m.tank > 0.05; p.heap.scale.set(1.25, 0.15 + h * 0.75, 0.95);
+  } else if (m.id === 'cemento') mixCement(m, aim, inp, dt, say);
   else if (m.id === 'aplanadora') { p.drum.rotation.x = m.spin / p.drumR; p.front.rotation.y = m.steer * 0.6; }
   else if (m.id === 'grua') { // los estabilizadores bajan al quedarse quieta con alguien manejando o con carga
     const quiet = (player || m.cargo || m.fold < 0.5) && !m.volc && !m.input.t && !m.input.s && Math.abs(m.v) < 0.5 && !m.carrier && (m.ground >= 2 || m.bodyGround) && m.body.quaternion.vmult(C.Vec3.UNIT_Y).y > 0.8; // alcanza con dos ruedas: en terreno desparejo alguna queda en el aire
@@ -718,5 +746,7 @@ export function updateMachine(m, player, dt) {
 }
 export function stepTools() { // por paso fijo: así la pala trabaja igual a cualquier velocidad de cuadro
   const d = byId.topadora; if (!d.rota) doze(d, { click: d.pend }); d.pend = false;
-  if (!byId.aplanadora.rota) rollFlat(byId.aplanadora);
+  const a = byId.aplanadora, s = byId.asfaltadora;
+  if (!a.rota) { rollFlat(a); if (Math.abs(a.v) > 0.2 && a.ground) hooks.rodillo(a); }
+  if (!s.gone && !s.rota) hooks.asfaltar(s);
 }
