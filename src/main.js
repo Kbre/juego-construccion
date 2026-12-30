@@ -387,7 +387,7 @@ function guia(p) { // flecha en el borde de la pantalla cuando el objetivo no se
     pv.set(q.x, q.y - 2, q.z).applyMatrix4(p.cam.matrixWorldInverse); const atras = pv.z > -0.5; pv.applyMatrix4(p.cam.projectionMatrix);
     let x = pv.x, y = pv.y; if (atras) { x = -x; y = -1; }
     ver = atras || Math.abs(x) > 0.96 || Math.abs(y) > 0.96;
-    if (ver) { const k = Math.max(Math.abs(x), Math.abs(y), 0.01), ex = x / k, ey = clamp(y / k, -0.35, 0.45); p.guia.style.left = 50 + ex * 42 + '%'; p.guia.style.top = 50 - ey * 42 + '%'; p.guia.querySelector('i').style.transform = `rotate(${Math.atan2(-y * vh, x * p.w)}rad)`; }
+    if (ver) { const k = Math.max(Math.abs(x), Math.abs(y), 0.01), ex = x / k, ey = clamp(y / k, st.n === 2 ? -0.15 : -0.35, 0.45); p.guia.style.left = 50 + ex * 42 + '%'; p.guia.style.top = 50 - ey * 42 + '%'; p.guia.querySelector('i').style.transform = `rotate(${Math.atan2(-y * vh, x * p.w)}rad)`; }
   }
   p.guia.classList.toggle('on', ver);
 }

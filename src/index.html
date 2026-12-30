@@ -36,7 +36,8 @@ button:focus-visible{outline:4px solid #2f9be8;outline-offset:2px}
 .p2 .info{border-color:var(--p2)}.info h3{font-size:18px;font-weight:900}
 .g{height:14px;border-radius:9px;background:#e3e7ea;overflow:hidden;margin:6px 0}.g i{display:block;height:100%;background:#8f5f38}
 kbd{font:inherit;font-weight:900;background:#e3e7ea;border-radius:5px;padding:0 6px}
-.split :is(#mis,#mis2){width:244px;padding:10px 12px}.split .hint{top:auto;bottom:96px;font-size:15px;max-width:60%}.split .info{bottom:auto;top:14px;width:216px;font-size:13px}
+.split :is(#mis,#mis2){width:244px;padding:10px 12px}.split .hint{top:auto;bottom:96px;font-size:15px;max-width:calc(100% - 262px)}.split .p1 .hint{left:calc(50% + 114px)}.split .p2 .hint{left:calc(50% - 114px)}
+.split .info{bottom:14px;width:216px;font-size:13px}.split .p1 .info{left:14px;right:auto}.split :is(.hint,.toast){width:max-content}.split .toast{top:44%;max-width:min(440px,calc(100% - 30px))}
 .split #bar button{width:64px;height:58px}
 #div{display:none;position:fixed;left:50%;top:0;bottom:0;width:6px;margin-left:-3px;background:var(--k)}.split #div{display:block}
 .ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:5;background:rgba(34,38,43,.45);padding:16px;overflow:auto}.ov.on{display:flex}
@@ -60,8 +61,9 @@ kbd{font:inherit;font-weight:900;background:#e3e7ea;border-radius:5px;padding:0 
 #bar .x{opacity:.35}
 .dos .toast{top:48%}
 #mis2{display:none}.dos #mis2{display:block;left:calc(50% + 14px)}.dos :is(#mis,#mis2) li{font-size:13px}.dos :is(#mis,#mis2) ol{gap:4px}
-.split #menuB{right:240px}
-@media(max-width:1240px){.dos #mis2{top:66px}}
+@media(max-width:1060px){.split .info{bottom:88px}}
+@media(max-width:1060px),(max-height:640px){.split .toast{font-size:18px;max-width:calc(100% - 262px)}.split .p1 .toast{left:calc(50% + 114px)}.split .p2 .toast{left:calc(50% - 114px)}}
+@media(max-width:800px){.dos #mis2{top:66px}}
 :is(#mis,#mis2).lar li{font-size:13px}:is(#mis,#mis2).lar ol{gap:4px}
 .keys{display:grid;grid-template-columns:1fr 1fr;gap:8px 32px;margin-top:18px;font-size:15px;line-height:1.75}
 .keys p{grid-column:1/-1;margin:0;font-size:inherit}.keys h3{font-weight:900;font-size:17px}
