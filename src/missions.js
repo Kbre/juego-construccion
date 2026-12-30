@@ -170,15 +170,7 @@ hooks.released = (e, m) => {
   if (e.kind === 'bloque' && !e.filled) toastAll('¡Ese bloque está vacío! Llenalo con cemento');
   else if (e.kind === 'bloque' && !obra.siteReady) toastAll('Primero hay que nivelar el terreno');
 };
-hooks.minHook = (e) => {
-  const t = targets(e);
-  e.gentle = t.length > 0; // lo que se está por apilar no rompe el edificio si lo roza
-  if (!t.length) return 0;
-  // Por encima de su lugar y también de todo lo que ya está puesto, para no engancharse con las piezas vecinas
-  const bajo = { bloque: BH / 2, techo: 0.6, puente: 0.25, antena: 1.4 }[e.kind], sobre = { bloque: BH / 2, techo: 0.6, puente: 1.15 };
-  const puestas = [...obra.slots, obra.roofSlot, ...obra.extra].filter((s) => s.ent).map((s) => s.y + (sobre[s.ent.kind] || 0) + bajo + 0.7);
-  return Math.max(...t.map((s) => s.y + 1.2), ...puestas) + e.attachY;
-};
+hooks.cuidar = (e) => { e.gentle = targets(e).length > 0; }; // lo que se está por apilar no rompe el edificio si lo choca
 hooks.dirtAt = (x, z, v, rub = 0) => {
   if (Math.hypot(x - DUMP.x, z - DUMP.z) < DUMP.r + 1.5) { obra.dirt += v - rub; obra.esc += rub; }
   else for (obra.perdido = (obra.perdido || 0) + rub; obra.perdido >= 0.95; obra.perdido--) hooks.rubble(x, terrain.height(x, z) + 1.5, z, 1);

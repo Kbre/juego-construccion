@@ -442,9 +442,8 @@ function crane(m, aim, inp, dt) {
   else if (tx !== undefined && tx !== null) {
     m.body.pointToLocalFrame(new C.Vec3(tx, m.body.position.y, tz), loc);
     const lz = loc.z - off, e = wrap(Math.atan2(loc.x, lz) - m.ang);
-    const lento = m.falta > 0.4 ? 0.3 : 1; // primero sube la pieza y después cruza
-    m.angV = to(m.angV, ease(e, m.slew * lento, m.slewA), m.slewA * dt);
-    m.radV = to(m.radV || 0, ease(clamp(Math.hypot(loc.x, lz), m.minR, m.maxR) - m.rad, m.reachV * lento, 3), 3 * dt);
+    m.angV = to(m.angV, ease(e, m.slew, m.slewA), m.slewA * dt);
+    m.radV = to(m.radV || 0, ease(clamp(Math.hypot(loc.x, lz), m.minR, m.maxR) - m.rad, m.reachV, 3), 3 * dt);
     m.rad = clamp(m.rad + m.radV * dt, m.minR, m.maxR);
   } else { m.angV = to(m.angV, yieldTo(m), 2.4 * dt); m.radV = 0; }
   m.ang = wrap(m.ang + m.angV * dt);
@@ -480,7 +479,8 @@ function crane(m, aim, inp, dt) {
     }
   } else if (m.lift) { m.hy = to(m.hy, m.lift, HOIST * dt); if (m.hy >= m.lift - 0.01 || (inp && inp.lift)) m.lift = 0; }
   if (inp && inp.lift && lista) m.hy += inp.lift * HOIST * dt;
-  if (m.cargo && hooks.minHook) { const h = hooks.minHook(m.cargo, m); m.falta = h ? h - m.hy : 0; if (h && m.hy < h) m.hy = to(m.hy, h, HOIST_AUTO * dt); if (h) m.viaje = Math.max(m.viaje || 0, m.hy); } else m.falta = 0;
+  // La altura la elige el jugador. Se recuerda hasta dónde la subió, o la última con la que cruzó llevando algo (bajar en el lugar, para soltar, no cuenta)
+  if (m.cargo) { hooks.cuidar && hooks.cuidar(m.cargo); if (inp && inp.lift > 0) m.viaje = Math.max(m.viaje || 0, m.hy); else if (!m.lift && Math.abs(m.angV) * m.rad + Math.abs(m.radV || 0) > 0.8) m.viaje = m.hy; }
   // guardada, el gancho va recogido bajo la punta y después vuelve a la altura que tenía
   const g = m.fixed ? 0 : suave(m.fold * 2 - 0.6), hy = g > 0 ? m.hy + (m.tip.y - 1.1 - m.hy) * g : m.hy;
   if (lista) m.hy = Math.max(terrain.height(m.hook.x, m.hook.z) + 0.3, Math.min(m.hy, m.tip.y - 1.5));
