@@ -280,11 +280,25 @@ function drawBar() {
 }
 const HTMLK = (k) => `<kbd>${k}</kbd>`;
 let uiT = 0;
-function lista(el, S, titulo) {
-  const cur = S.some((s) => 'ahora' in s) ? S.findIndex((s) => s.ahora && s.p < 1) : S.findIndex((s) => s.p < 1), ol = el.querySelector('ol');
+// El tablero de la misión. De a dos va al medio de la pantalla: el texto centrado y, de cada lado, el número y la barra de cada jugador
+function lista(titulo, ...SS) {
+  const el = $('#mis'), ol = el.querySelector('ol'), par = SS.length > 1, k = SS.length + '-' + SS[0].length;
+  const cur = SS.map((S) => (S.some((s) => 'ahora' in s) ? S.findIndex((s) => s.ahora && s.p < 1) : S.findIndex((s) => s.p < 1)));
   el.querySelector('h2').textContent = titulo;
-  if (ol.children.length !== S.length) ol.innerHTML = S.map(() => '<li><div class="r"><span></span><span></span></div><div class="b"><i></i></div></li>').join('');
-  S.forEach((s, i) => { const li = ol.children[i], sp = li.querySelectorAll('span'); li.className = s.p >= 1 ? 'ok' : i === cur ? 'now' : ''; sp[0].textContent = (s.p >= 1 ? '✓ ' : '') + s.t; sp[1].textContent = s.p >= 1 ? '' : s.n; li.querySelector('i').style.width = s.p * 100 + '%'; });
+  if (ol.dataset.k !== k) {
+    ol.dataset.k = k;
+    ol.innerHTML = SS[0].map(() => (par ? '<li><div class="r"><em></em><span></span><em></em></div><div class="bs"><div class="b"><i></i></div><div class="b"><i></i></div></div></li>' : '<li><div class="r"><span></span><em></em></div><div class="b"><i></i></div></li>')).join('');
+  }
+  SS[0].forEach((s, i) => {
+    const li = ol.children[i], n = li.querySelectorAll('em'), b = li.querySelectorAll('.b'), ok = SS.every((S) => S[i].p >= 1);
+    li.className = ok ? 'ok' : cur.includes(i) ? 'now' : '';
+    li.querySelector('span').textContent = (ok && !par ? '✓ ' : '') + s.t;
+    SS.forEach((S, j) => {
+      const { p, n: t } = S[i];
+      n[j].textContent = p >= 1 ? (par ? '✓' : '') : t; n[j].className = p >= 1 ? 'si' : '';
+      b[j].classList.toggle('no', cur[j] !== i); b[j].firstChild.style.width = p * 100 + '%';
+    });
+  });
 }
 // Las ayudas hablan de clics y teclas: en el celular se usan los botones. De a dos, el que no tiene el mouse usa P y el jugador 2 cambia con M
 function traducir(p, t) {
@@ -298,8 +312,8 @@ function updateUI(dt) {
   if ((uiT -= dt) > 0) return;
   uiT = 0.15;
   const dos = st.n === 2 && !!obra.def.escuela; document.body.classList.toggle('dos', dos);
-  lista($('#mis'), steps(0), dos ? 'Jugador 1: aprendizaje' : `Misión ${obra.n}: ${obra.def.name}`); if (dos) lista($('#mis2'), steps(1), 'Jugador 2: aprendizaje');
-  $('#next').style.display = obra.done ? 'block' : 'none';
+  lista(`Misión ${obra.n}: ${obra.def.name}`, ...(st.n === 2 ? [steps(0), steps(1)] : [steps(0)]));
+  $('#next').style.display = obra.done ? 'block' : 'none'; st.tab = $('#mis').getBoundingClientRect().bottom;
   const h = hint(active().map((p) => p.m));
   arrow.visible = !!h.at; if (h.at) arrow.base = h.at;
   for (const p of active()) { p.meta = hint([p.m]).at; p.flecha = dos ? p.meta : h.at; }
@@ -387,7 +401,7 @@ function guia(p) { // flecha en el borde de la pantalla cuando el objetivo no se
     pv.set(q.x, q.y - 2, q.z).applyMatrix4(p.cam.matrixWorldInverse); const atras = pv.z > -0.5; pv.applyMatrix4(p.cam.projectionMatrix);
     let x = pv.x, y = pv.y; if (atras) { x = -x; y = -1; }
     ver = atras || Math.abs(x) > 0.96 || Math.abs(y) > 0.96;
-    if (ver) { const k = Math.max(Math.abs(x), Math.abs(y), 0.01), ex = x / k, ey = clamp(y / k, st.n === 2 ? -0.15 : -0.35, 0.45); p.guia.style.left = 50 + ex * 42 + '%'; p.guia.style.top = 50 - ey * 42 + '%'; p.guia.querySelector('i').style.transform = `rotate(${Math.atan2(-y * vh, x * p.w)}rad)`; }
+    if (ver) { const k = Math.max(Math.abs(x), Math.abs(y), 0.01), ex = x / k, ey = clamp(y / k, st.n === 2 ? -0.15 : -0.35, 0.45); p.guia.style.left = 50 + ex * 42 + '%'; p.guia.style.top = Math.max(50 - ey * 42, st.n === 2 && (p.i ? -ex : ex) > 0.1 ? (st.tab + 48) / vh * 100 : 0) + '%'; /* sin taparse con el tablero del medio */ p.guia.querySelector('i').style.transform = `rotate(${Math.atan2(-y * vh, x * p.w)}rad)`; }
   }
   p.guia.classList.toggle('on', ver);
 }
