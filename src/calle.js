@@ -32,7 +32,7 @@ export function abrirCalle(on) { // on: empieza la misión del puente. La asfalt
     for (const e of ents) { const p = e.body.position; if (e.mass && !e.slot && !e.isMachine && p.x > x - 13 && p.x < x + 4 && Math.abs(p.z - z) < 5) { p.z = z + 9; p.y += 0.5; e.body.wakeUp(); } }
     terrain.aplanar(x - 4, z, 8, 5, true);
     const caja = (hx, hy, hz, ...at) => boxShape(hx, hy, hz, at);
-    edificio = addEntity({ kind: 'planta', mass: 0, mesh: planta(), pos: [x, 0, z], contacts: [], shapes: [...[-3.2, 3.2].flatMap((a) => [-1.3, 1.3].map((b) => caja(0.17, 2.6, 0.17, a, 2.6, b))), caja(2.55, 1.7, 1.9, 0, 6.8, 0), caja(3.2, 2, 1, -7.2, 2, -2.2), caja(0.65, 1.5, 0.9, -10.1, 1.5, -2.2), caja(0.48, 4.3, 0.48, -10.7, 4.3, -2.2), caja(2, 1.4, 0.8, -7.3, 1.4, 1.2)] });
+    edificio = addEntity({ kind: 'planta', mass: 0, mesh: planta(), pos: [x, 0, z], contacts: [], shapes: [...[-3.2, 3.2].flatMap((a) => [-1.3, 1.3].map((b) => caja(0.17, 2.6, 0.17, a, 2.6, b))), caja(2.55, 1.7, 1.9, 0, 6.8, 0), caja(3.2, 2, 1, -7.2, 2, -2.2), caja(0.7, 4.3, 0.9, -10.4, 4.3, -2.2), caja(2, 1.4, 0.8, -7.3, 1.4, 1.2)] });
     aro.visible = true;
   } else if (!on && edificio) { removeEntity(edificio); edificio = null; terrain.aplanar(PLANTA.x - 4, PLANTA.z, 8, 5, false); aro.visible = false; }
   if (on && m.gone) { m.gone = false; ents.push(m); scene.add(m.mesh); hooks.ponerCuerpo(m); machines.push(m); m.vida = 1; }

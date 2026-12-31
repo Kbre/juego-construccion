@@ -70,8 +70,7 @@ export function armarCarril() {
   const L = TX - X0;
   for (const q of [-1, 1]) { const m = baranda(L); m.position.set(X0, 0, TZ + q * BORDE); scene.add(m); barandas.push(fija(X0 + L / 2, 0.45, TZ + q * BORDE, L / 2 + 0.1, 0.65, 0.16)); }
   { const m = baranda(2 * BORDE); m.position.set(X0, 0, TZ + BORDE); m.rotation.y = Math.PI / 2; scene.add(m); barandas.push(fija(X0, 0.45, TZ, 0.16, 0.65, BORDE)); }
-  for (const [y0, y1, a] of [[-1, 5.5, 7], [5.5, 7.6, 5], [7.6, 8.8, 2.4]]) fija(TX + 0.6, (y0 + y1) / 2, TZ, 0.6, (y1 - y0) / 2, a); // el frente, siguiendo el arco
-  fija(TX - 2.2, 1.2, TZ + 4.6, 0.14, 1.8, 0.14); fija(TX - 2.2, 3.6, TZ + 4.6, 0.25, 0.85, 0.4); luz(false); // el semáforo
+  fija(TX + 0.6, 3.5, TZ, 0.6, 4.5, 7); luz(false);
 }
 function luz(verde) { luces[0].color.set(verde ? '#5a2320' : '#ff4438'); luces[1].color.set(verde ? '#3dff7a' : '#2c5a3a'); }
 

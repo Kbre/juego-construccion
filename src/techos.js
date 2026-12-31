@@ -32,17 +32,17 @@ const RB = () => part([med(), cyl(0.95, 0.95, 1.5, '#c98b52', [0, 1.75, -2], und
   ...[0.5, 2.2].flatMap((z) => [box(1.8, 0.95, 1.2, '#dfe5ea', [0, 0.8, z], undefined, 0.06), cyl(0.42, 0.42, 0.08, DARK, [0, 1.3, z], undefined, 16), b0(0.7, 0.04, 0.1, METAL, [0, 1.36, z]), b0(0.1, 0.04, 0.7, METAL, [0, 1.36, z])])]);
 
 // k: a qué lugar va (las que comparten k son intercambiables). alto: de dónde la agarra la grúa. cajas: la forma para los choques, [medio ancho, medio fondo, desde, hasta, x, z], con el piso en 0
-const losa = [1.72, 1.72, 0, 0.3], baranda = (lados) => lados.map((i) => (i < 2 ? [1.72, 0.07, 0.3, 1.17, 0, i ? -1.63 : 1.63] : [0.07, 1.72, 0.3, 1.17, i > 2 ? -1.63 : 1.63, 0])); // lados: 0 +Z, 1 -Z, 2 +X, 3 -X
+const losa = [1.72, 1.72, 0, 0.3]; // pocas formas y simples: las barandas, el aro y la chimenea no chocan
 const E1 = { w: B, d: B, alto: 2.6, plana: true };
 const TECHOS = {
-  casa: () => [-1, 1].map((q) => ({ k: q, x: q * h, z: 0, w: B, d: B, alto: 2.5, nom: 'el techo', geo: () => media(q > 0, q), cajas: [[1.72, 1.72, 0, 0.7], [1.72, 1.25, 0.7, 1.3], [1.72, 0.65, 1.3, 1.9], [1.72, 0.2, 1.9, 2.45], ...(q > 0 ? [[0.4, 0.4, 1.4, 3, 0.5, 0.9]] : [])] })),
+  casa: () => [-1, 1].map((q) => ({ k: q, x: q * h, z: 0, w: B, d: B, alto: 2.5, nom: 'el techo', geo: () => media(q > 0, q), cajas: [[1.72, 1.72, 0, 0.7], [1.72, 1, 0.7, 1.6], [1.72, 0.4, 1.6, 2.45]] })),
   escuela: () => [
-    { k: 0, x: -h, z: h, ...E1, plana: false, alto: 4.5, nom: 'el reloj', geo: E.campana, cajas: [[1.72, 1.72, 0, 0.3], [0.95, 0.95, 0.3, 3.4], [1, 1, 3.4, 3.9], [0.45, 0.45, 3.9, 4.45]] },
-    { k: 1, x: h, z: h, ...E1, nom: 'la cancha', geo: () => E.cancha([0, 2]), cajas: [losa, ...baranda([0, 2]), [0.08, 0.08, 0.3, 1.8, 0, -1.3], [0.6, 0.08, 1.8, 2.6, 0, -1.2]] },
-    { k: 2, x: -h, z: -h, ...E1, nom: 'la huerta', geo: () => E.huerta([1, 3]), cajas: [losa, [1.45, 1.25, 0.3, 1.1, 0.08, 0], ...baranda([1, 3])] },
-    { k: 3, x: h, z: -h, ...E1, nom: 'el panel solar', geo: () => E.solar([1, 2]), cajas: [losa, [1.35, 1.45, 0.3, 1.25], ...baranda([1, 2])] }],
-  castillo: () => ['#ff5b8a', '#ffd21f', '#35b56a', '#2f9be8'].map((c, i) => ({ k: 0, x: i % 2 ? B : -B, z: i < 2 ? h : -h, w: B, d: B, alto: 5.4, nom: 'la torre', geo: torre, bandera: c, cajas: [[1.72, 1.72, 0, 0.5], [1.25, 1.25, 0.5, 2.9], [1.4, 1.4, 2.9, 3.5], [0.85, 0.85, 3.5, 4.5], [0.35, 0.35, 4.5, 5.4]] })),
-  rascacielos: () => [RB, RA].map((geo, i) => ({ k: i, x: i ? h : -h, z: 0, w: B, d: 2 * B, alto: 3.6, plana: true, nom: 'el techo', geo, cajas: [[1.72, 3.47, 0, 0.3], ...(i ? [[1.28, 1.38, 0.3, 2.15, 0, -1.7], [0.9, 0.9, 0.3, 0.5, 0, 1.7]] : [[0.85, 0.85, 0.3, 2.5, 0, -2], [0.6, 0.6, 2.5, 3.1, 0, -2], [0.9, 0.6, 0.3, 1.35, 0, 0.5], [0.9, 0.6, 0.3, 1.35, 0, 2.2]])] })),
+    { k: 0, x: -h, z: h, ...E1, plana: false, alto: 4.5, nom: 'el reloj', geo: E.campana, cajas: [losa, [0.95, 0.95, 0.3, 3.9]] },
+    { k: 1, x: h, z: h, ...E1, nom: 'la cancha', geo: () => E.cancha([0, 2]), cajas: [losa] },
+    { k: 2, x: -h, z: -h, ...E1, nom: 'la huerta', geo: () => E.huerta([1, 3]), cajas: [losa, [1.45, 1.25, 0.3, 1]] },
+    { k: 3, x: h, z: -h, ...E1, nom: 'el panel solar', geo: () => E.solar([1, 2]), cajas: [losa, [1.35, 1.45, 0.3, 1.2]] }],
+  castillo: () => ['#ff5b8a', '#ffd21f', '#35b56a', '#2f9be8'].map((c, i) => ({ k: 0, x: i % 2 ? B : -B, z: i < 2 ? h : -h, w: B, d: B, alto: 5.4, nom: 'la torre', geo: torre, bandera: c, cajas: [[1.72, 1.72, 0, 0.5], [1.3, 1.3, 0.5, 3.5], [0.6, 0.6, 3.5, 5.2]] })),
+  rascacielos: () => [RB, RA].map((geo, i) => ({ k: i, x: i ? h : -h, z: 0, w: B, d: 2 * B, alto: 3.6, plana: true, nom: 'el techo', geo, cajas: [[1.72, 3.47, 0, 0.3], ...(i ? [[1.28, 1.38, 0.3, 2.15, 0, -1.7]] : [[0.85, 0.85, 0.3, 3, 0, -2], [0.9, 1.45, 0.3, 1.35, 0, 1.35]])] })),
 };
 export const piezas = (tipo) => (TECHOS[tipo] ? TECHOS[tipo]() : []);
 // Dibujo con la base en y = -0.6. Las planas cuelgan de cuatro correas: se ven hasta que la pieza queda puesta, así se nota de dónde agarrarla
