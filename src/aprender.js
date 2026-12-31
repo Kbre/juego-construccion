@@ -36,10 +36,10 @@ export function lecciones(cx) { // cx: { obra, toast, bloqueLleno, abrirPiso, it
       h: () => ({ text: 'Pasá el rodillo por la obra', at: { x: 0, y: 5, z: 0 } }) },
     { m: ce, t: 'Cemento: llená un bloque', ini() { cx.sinBloques(); casa(ce); ce.tank = 0; }, p: () => (lleno() ? 1 : 0.4 * Math.min(1, ce.tank / 1.3) + 0.5 * Math.max(0, ...ents.filter((e) => e.kind === 'bloque' && !e.slot).map((e) => e.fill))),
       h: () => {
-        const b = ents.find((e) => e.kind === 'bloque' && !e.filled), enSilo = lejos(ce, MIX) < MIX.r;
+        const b = ents.find((e) => e.kind === 'bloque' && !e.filled && !e.viaja), enSilo = lejos(ce, MIX) < MIX.r;
         if (enSilo && ce.tank < 1.3) return { text: 'Esperá: se está cargando el cemento', at: { ...MIX, y: 6 } };
         if (ce.tank < 0.15) return { text: 'Cargá cemento en el círculo blanco, junto al silo', at: { ...MIX, y: 4 } };
-        return { text: 'Estacioná cerca y mantené clic en el bloque', at: b ? at(b, 3) : null };
+        return b ? { text: 'Estacioná cerca y mantené clic en el bloque', at: at(b, 3) } : { text: 'Esperá: ya viene el camión con el bloque', at: null };
       } },
     { m: gr, t: 'Grúa móvil: mové el auto', ini() { cx.limpiar('autoViejo'); casa(gr); auto = cx.item('autoViejo', -30, 20); ponerAro(META); }, p: () => (lejos(auto, META) < 3.2 && !auto.carrier && auto.body.position.y < 2 ? 1 : auto.carrier ? 0.5 : 0), fin() { ponerAro(null); },
       h: () => (gr.cargo === auto ? { text: 'Llevalo al aro rosa y hacé clic para soltar', at: { ...META, y: 4 } } : { text: 'Hacé clic en el auto viejo para agarrarlo', at: at(auto, 3) }) },

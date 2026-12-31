@@ -411,7 +411,8 @@ export function updateMissions(dt, carrying) {
 }
 /* Lo que trae el semi */
 const sueltos = () => ents.filter((e) => e.kind === 'bloque' && !e.slot && inReach(e));
-const faltan = () => (obra.done ? 0 : obra.slots.length - placed());
+// En el aprendizaje siempre tiene que haber uno a mano: el que ya se apiló no sirve para practicar con el cemento
+const faltan = () => (obra.done ? 0 : obra.def.escuela ? 1 : obra.slots.length - placed());
 const falta = () => { const d = obra.def; return d.escuela || obra.done || !wallsUp() ? null : d.puente ? (armado() ? null : 'puente') : !techado() ? 'techo' : d.antena && !armado() ? 'antena' : null; };
 semi.pedido = () => {
   const n = Math.min(VIAJE, faltan() - sueltos().length); if (n > 0) return { kind: 'bloque', n, crear: makeBlock };
