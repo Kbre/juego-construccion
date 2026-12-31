@@ -21,7 +21,7 @@ Se eligen en un menú y se desbloquean al completar la anterior. El progreso que
 ## Una obra paso a paso
 1. Excavadora (2, mantener el clic hasta que la pala llegue abajo) y camión volcador (3): cargar tierra de la montaña y llevarla al cartel marrón.
 2. Topadora (1) y aplanadora (7): nivelar. Naranja = sobra tierra, azul = falta, verde = listo.
-3. Camión de cemento (4): cargar en el silo y llenar los bloques vacíos.
+3. Camión de cemento (4): cargar en el silo y llenar los bloques vacíos. Los trae de a cuatro un camión semi que sale del túnel marcha atrás y se va cuando lo vacían; se llenan arriba del camión.
 4. Grúa torre (5) o móvil (6): apilar los bloques en los lugares verdes y poner el techo.
 
 Lo que se termina queda en la ciudad.

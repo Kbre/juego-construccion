@@ -39,7 +39,7 @@ const DEF = [
     boxes: [[1.4, 0.5, 2.6, 0, 0.95, 0], [0.72, 0.5, 1.4, 0, 1.55, -1.65], [0.95, 0.95, 0.85, 0, 2.65, -0.72]], top: 3.6, home: [17, 13, -2.2], cam: [14, 0.55],
     help: ['Pasá por arriba para alisar', 'Sirve para los últimos retoques'] },
   { id: 'asfaltadora', name: 'Asfaltadora', model: Q.paver, solo: true, mass: 3200, ride: 0.95, speed: 5.5, acc: 5, turn: 1, tank: true, w: [[1.1, 1.7], [1.1, -1.7], [-1.1, 1.7], [-1.1, -1.7]],
-    boxes: [[1.45, 0.45, 2, 0, 0.9, 0], [1.15, 0.5, 0.95, 0, 1.65, -0.55], [1.2, 0.9, 0.85, 0, 3.15, -1.35], [1.65, 0.5, 0.9, 0, 1.2, 1.95], [2.2, 0.3, 0.45, 0, 1, -3]], top: 4.1, home: [-20.5, 0, Math.PI / 2], cam: [15, 0.6],
+    boxes: [[1.45, 0.45, 2, 0, 0.9, 0], [1.15, 0.5, 0.95, 0, 1.65, -0.55], [1.2, 0.9, 0.85, 0, 3.15, -1.35], [1.65, 0.5, 0.9, 0, 1.2, 1.95], [1.6, 0.3, 0.45, 0, 1, -3]], top: 4.1, home: [-36, 0, Math.PI / 2], cam: [15, 0.6],
     help: ['Clic: bajar / subir la parte de atrás', 'Abajo y avanzando, asfalta'] },
 ];
 
@@ -341,7 +341,8 @@ function drive(m) {
   const g = -G.gravity, k = m.ground >= 3 || m.bodyGround ? 1 : 0.4;
   const max = m.speed * (turbo ? 2 : 1) * (m.blade ? 0.75 : m.plancha ? 0.45 : 1) * (t < 0 ? 0.7 : 1), goal = t * max;
   const lim = !t ? (!m.player ? 0.6 * g : m.tracked ? 0.45 * g : Math.abs(v) > 1 ? 0.45 * g : 0.6 * g) // sin acelerar sigue rodando un poco
-      : goal * v < 0 ? 0.6 * g : m.acc * carga * (turbo ? 1.7 : 1);
+      : goal * v < 0 ? 0.6 * g : m.id === 'asfaltadora' ? m.acc * (turbo ? 1.7 : 1) + g * Math.max(0, f.y * Math.sign(t)) // va con fuerza de sobra: la tolva llena y la rampa no la frenan
+      : m.acc * carga * (turbo ? 1.7 : 1);
   b.velocity.addScaledVector(clamp(goal - v, -lim * DT, lim * DT) * k, f, b.velocity);
   const grip = 0.95 * g * DT; m.slip = b.velocity.dot(s);
   b.velocity.addScaledVector(clamp(-m.slip, -grip, grip) * k, s, b.velocity);
@@ -374,10 +375,10 @@ function craneClick(m, aim, say) {
   }
   if (m.auto) { m.auto = null; return; }
   let best = null, bd = 4;
-  const ok = (e) => e !== m && !e.fixed && !e.carrier && (e.root || e.body.type === C.Body.DYNAMIC);
+  const ok = (e) => e !== m && !e.fixed && !e.carrier && (e.root || e.listo || e.body.type === C.Body.DYNAMIC); // listo: arriba del semi estacionado
   if (aim.ent && ok(aim.ent)) best = aim.ent;
   else for (const e of ents) if (ok(e)) { const d = Math.hypot(e.body.position.x - aim.x, e.body.position.z - aim.z); if (d < bd) { bd = d; best = e; } }
-  if (!best) { audio.bad(); return say(aim.ent && aim.ent.slot ? 'Ese bloque ya está pegado al edificio' : 'Apuntá a algo para agarrarlo'); }
+  if (!best) { audio.bad(); return say(aim.ent && aim.ent.viaja ? 'Esperá a que el camión termine de estacionar' : aim.ent && aim.ent.slot ? 'Ese bloque ya está pegado al edificio' : 'Apuntá a algo para agarrarlo'); }
   const d = Math.hypot(best.body.position.x - m.body.position.x, best.body.position.z - m.body.position.z);
   if (d > m.maxR + 1.5) { audio.bad(); return say(m.fixed ? 'Está muy lejos: la grúa torre no llega' : 'Está muy lejos: acercate con la grúa'); }
   if (best.root) uproot(best); // la grúa arranca árboles y carteles
@@ -441,7 +442,7 @@ function crane(m, aim, inp, dt) {
   let tx = aim && aim.x, tz = aim && aim.z;
   if (m.auto) {
     const e = m.auto.ent; if (lista) m.auto.t += dt;
-    if (e.gone || e.carrier || m.auto.t > 25 || e.body.type !== C.Body.DYNAMIC) m.auto = null;
+    if (e.gone || e.carrier || m.auto.t > 25 || (e.body.type !== C.Body.DYNAMIC && !e.listo)) m.auto = null;
     else { attachPoint(e, att); tx = att.x; tz = att.z; }
   }
   if (plegada) { m.angV = to(m.angV, ease(-m.ang, 1.5, 2), 2.5 * dt); m.radV = 0; }
@@ -671,7 +672,7 @@ function mixCement(m, aim, inp, dt, say) {
   let land = null, target = null;
   if (aim) {
     let ax = aim.x, az = aim.z;
-    for (const e of ents) if (e.kind === 'bloque' && !e.filled) {
+    for (const e of ents) if (e.kind === 'bloque' && !e.filled && !e.viaja) {
       const bp = e.body.position;
       if (Math.hypot(bp.x - ax, bp.z - az) < 2.6 && e.body.quaternion.vmult(C.Vec3.UNIT_Y).y > 0.8) { target = e; ax = bp.x; az = bp.z; }
     }

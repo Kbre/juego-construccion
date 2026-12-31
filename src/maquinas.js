@@ -125,8 +125,8 @@ export function dozer() {
 }
 
 /* ---------- Camiones ---------- */
-const TW = [[1.25, 2.1], [-1.25, 2.1], [1.25, -1], [-1.25, -1], [1.25, -2.5], [-1.25, -2.5]];
-function truck(root, c, r, roof, chapas) { // chapas: guardabarros colgantes atrás; chasis, cabina atrás y trompa adelante
+export const TW = [[1.25, 2.1], [-1.25, 2.1], [1.25, -1], [-1.25, -1], [1.25, -2.5], [-1.25, -2.5]];
+export function truck(root, c, r, roof, chapas) { // chapas: guardabarros colgantes atrás; chasis, cabina atrás y trompa adelante
   return [b0(0.24, 0.32, 6.5, DARK, [0.5, 1, -0.15]), b0(0.24, 0.32, 6.5, DARK, [-0.5, 1, -0.15]), ...[-2.8, -1.7, -0.4, 0.9].map((z) => b0(1, 0.2, 0.2, GREY, [0, 1, z])), ...[2.1, -1, -2.5].map((z) => cyl(0.12, 0.12, 2.36, GREY, [0, r, z], Z, 8)), cyl(0.12, 0.12, 3, GREY, [0, 0.9, -0.3], X, 8),
     ...cabina(root, c, { y: 1.12, z: 1.92, w: 2.3, lo: 0.85, h: 1.85, d: 1.24, rake: 0.3, light: roof, beacon: roof, chapa: true }),
     // trompa

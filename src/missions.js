@@ -9,6 +9,7 @@ import { calle, abrirCalle, verCalle, ayuda } from './calle.js';
 import { proxima, usa, TOTAL } from './turnos.js';
 import { SITE } from './terrain.js';
 import { audio } from './audio.js';
+import { semi, moverSemi, reiniciarSemi, armarCarril, volverAlSemi } from './semi.js';
 
 const { B, BH } = M;
 export const OBRAS = [
@@ -28,7 +29,7 @@ try {
   else if (v !== null) { const n = Math.max(0, parseInt(v, 10) || 0); progreso.max = progreso.ult = n && Math.min(ULTIMA, n + 1); for (let i = 1; i <= Math.min(4, n); i++) progreso.hechas.push(i); } // partidas de antes del menú
 } catch { /* sin guardado */ }
 const guardar = () => { try { localStorage.setItem('progreso', JSON.stringify(progreso)); } catch { /* sin guardado */ } };
-const YARD = [[15, -20], [21, -20], [27, -20], [15, -5], [21, -5], [27, -5]];
+const VIAJE = 4; // bloques que trae el semi en cada viaje
 const Y0 = 0.08, NOROT = new C.Quaternion();
 export const obra = { n: 0, def: null, slots: [], roofSlot: null, extra: [], items: [], lec: 0, dirt: 0, level: 0, siteReady: false, done: false, onDone: null };
 let toastAll = () => {}; // toastAll(texto, i): sin i, a los dos. Solo para lo que cambia la obra de los dos
@@ -167,6 +168,7 @@ function estorboHint() {
 hooks.released = (e, m) => {
   const p = e.body.position, near = Math.max(Math.abs(p.x), Math.abs(p.z)) < SITE, best = lugarPara(e);
   e.gentle = false;
+  if (volverAlSemi(e)) return;
   if (best) return estorbo(best, e) ? undefined : put(e, best); // si la grúa la perdió sobre algo, cae como cualquier cosa
   if (!near || obra.done) return;
   if (rafaga > 0.2 && e.filled && obra.siteReady) { e.gentle = true; return avisarA(m, '¡El viento lo corrió! Probá cuando se calme'); }
@@ -282,6 +284,7 @@ export function startObra(n) {
     for (const lv of [0, 1]) for (const z of [-1.75, 1.75]) { const e = addEntity({ kind: 'viejo', mass: 900, mesh: M.viejo(), pos: [3.8, 0.02 + BH / 2 + lv * BH, z], attachY: BH / 2, shapes: [boxShape(B / 2 - 0.02, BH / 2, B / 2 - 0.02)], contacts: [] }); setStatic(e); e.slot = { x: 3.8, y: e.pos[1], z, lv, id: 'v' + z }; }
     obra.escTot = 8;
   }
+  reiniciarSemi();
   AL = []; if (d.escuela) alumnos(cuantos);
   progreso.ult = n; guardar();
   hooks.paisaje && hooks.paisaje();
@@ -291,6 +294,8 @@ function item(k, x, z, yaw = 0) { const e = hooks.prop(k, x, z, yaw); e.vida = 1
 function abrirPiso() { obra.siteReady = true; terrain.finishSite(); slab.visible = true; for (const e of ents) if (e.mass) e.body.wakeUp(); }
 function bloqueLleno() {
   if (ents.some((e) => e.kind === 'bloque' && e.filled && !e.slot && inReach(e))) return;
+  const c = semi.fase === 'listo' && semi.carga.find((q) => q.e.kind === 'bloque');
+  if (c) return finishBlock(c.e, obra.def.cols[0], true); // el que está en el camión
   const b = makeBlock(21, terrain.height(21, -5) + BH / 2 + 0.6, -5); finishBlock(b, obra.def.cols[0], true); b.body.wakeUp();
 }
 // Qué lección le toca al jugador i. m = null: está esperando o ya terminó, y puede practicar con cualquiera que esté libre
@@ -339,6 +344,7 @@ function toCity(slots, roof, extra, k) {
   const o = plot(k), old = city.findIndex((c) => c.i === k), up = OBRAS[k].puente ? 1.68 : 0;
   if (old >= 0) { const c = city.splice(old, 1)[0]; [...c.slots, c.roof, ...c.extra].forEach((s) => s.ent && removeEntity(s.ent)); }
   for (const s of [...slots, roof, ...extra]) { s.x += o.x; s.z += o.z; s.y += up; const e = s.ent; if (e) { e.tween = null; e.body.position.set(s.x, s.y, s.z); e.body.aabbNeedsUpdate = true; } }
+  if (OBRAS[k].puente) for (const s of extra) if (s.ent) s.ent.mesh.geometry = M.tramo(true).geometry;
   city.push({ i: k, slots, roof, extra });
 }
 export function jugarObra(k) { // guarda el edificio terminado en la ciudad y empieza la misión k
@@ -371,6 +377,7 @@ export function updateMissions(dt, carrying) {
   const c = carrying.find((e) => targets(e).length), t = c ? targets(c) : [];
   ghosts.forEach((g, i) => { const s = t[i]; g.visible = !!s; if (s) { g.material = estorbo(s, c) ? rojoMat : ghostMat; const q = c.kind, z = q === 'techo' ? [obra.def.nx, 0.5, obra.def.nz] : q === 'puente' ? [M.TR.l / B, 0.22, M.TR.w / B] : q === 'antena' ? [0.4, 2.3, 0.4] : [1, 1, 1]; g.position.set(s.x, s.y + (q === 'antena' ? 1.4 : 0), s.z); g.scale.set(...z); } });
   rojoMat.opacity = ghostMat.opacity = 0.28 + 0.14 * Math.sin(performance.now() / 180);
+  moverSemi(dt);
   if (obra.party > 0) { obra.party -= dt; if (Math.random() < 0.25) { const h = obra.def.ny * BH; puff((Math.random() - 0.5) * 14, h + 5 + Math.random() * 6, (Math.random() - 0.5) * 14, 26, CONFETI, { speed: 7, up: 1, life: 1.6, g: 5, size: 0.28 }); audio.tone(300 + Math.random() * 500, 0.2, 'triangle', 0.1, 0, 90); } }
   if ((slow -= dt) > 0) return;
   slow = 0.5;
@@ -392,21 +399,24 @@ export function updateMissions(dt, carrying) {
       for (const e of ents) if (e.mass) e.body.wakeUp();
     }
   }
-  const loose = ents.filter((e) => e.kind === 'bloque' && !e.slot && inReach(e));
-  const need = obra.done ? 0 : obra.slots.length - placed();
-  // Cuando no queda ninguno vacío a mano se pasa a apilar; los que faltan aparecen al ir colocando
+  const loose = sueltos(), need = faltan();
+  // Cuando no queda ninguno vacío a mano se pasa a apilar; los que faltan los trae el semi
   const llenos = loose.filter((e) => e.filled).length;
-  if (!llenos) obra.apilando = false; else if (llenos === loose.length && loose.length >= Math.min(YARD.length, need)) obra.apilando = true;
-  if (loose.length < Math.min(YARD.length, need) && ents.filter((e) => e.kind === 'bloque').length < 90) {
-    const s = YARD.find(([x, z]) => !ents.some((e) => e.mass && Math.hypot(e.body.position.x - x, e.body.position.z - z) < (e.isMachine ? 5 : 3.7)));
-    if (s) { makeBlock(s[0], terrain.height(...s) + BH / 2 + 0.5, s[1]).body.wakeUp(); puff(s[0], 2, s[1], 12, '#ffffff', { spread: 3 }); }
-  }
-  const d = obra.def, falta = d.escuela || obra.done || !wallsUp() ? null : d.puente ? (armado() ? null : 'puente') : !obra.roofSlot.ent ? 'techo' : d.antena && !armado() ? 'antena' : null;
-  if (falta && !ents.some((e) => e.kind === falta && !e.slot && inReach(e))) {
-    const y = terrain.height(21.5, -12);
-    (falta === 'techo' ? makeRoof(d, 21.5, y + 4, -12) : falta === 'puente' ? makeTramo(21.5, y + 2, -12) : makeAntena(21.5, y + 1.7, -12)).body.wakeUp(); audio.good();
-  }
+  if (!llenos) obra.apilando = false; else if (llenos === loose.length && loose.length >= Math.min(VIAJE, need)) obra.apilando = true;
+  if (falta() === 'techo' && !ents.some((e) => e.kind === 'techo' && !e.slot && inReach(e))) { makeRoof(obra.def, 18, terrain.height(18, -23.5) + 4, -23.5).body.wakeUp(); audio.good(); }
 }
+/* Lo que trae el semi */
+const sueltos = () => ents.filter((e) => e.kind === 'bloque' && !e.slot && inReach(e));
+const faltan = () => (obra.done ? 0 : obra.slots.length - placed());
+const falta = () => { const d = obra.def; return d.escuela || obra.done || !wallsUp() ? null : d.puente ? (armado() ? null : 'puente') : !obra.roofSlot.ent ? 'techo' : d.antena && !armado() ? 'antena' : null; };
+semi.pedido = () => {
+  const n = Math.min(VIAJE, faltan() - sueltos().length); if (n > 0) return { kind: 'bloque', n, crear: makeBlock };
+  const k = falta(); if (k !== 'puente' && k !== 'antena') return null;
+  const m = obra.extra.filter((s) => !s.ent).length - ents.filter((e) => e.kind === k && !e.slot && inReach(e)).length;
+  return m > 0 ? { kind: k, n: m, crear: k === 'puente' ? makeTramo : makeAntena } : null;
+};
+semi.avisar = (e) => (e.isMachine && e.player ? e.player.say('¡Dejá pasar al camión!') : toastAll(`¡Hay algo en el camino del camión! Sacá ${nombre(e)}`));
+hooks.obraLista = () => obra.done; hooks.aCasa = casa;
 // Lo que todavía estorba dentro de la obra
 const quedan = () => obra.items.filter((e) => !e.gone && (e.carrier || terrain.inSite(e.body.position.x, e.body.position.z, 1.5)));
 const pct = (v) => Math.max(0, Math.min(1, v));
@@ -433,10 +443,11 @@ export function steps(i = 0) {
 }
 // Próxima ayuda: texto + lugar que señala la flecha
 export function hint(cur) {
-  const at = (e, up = 4) => ({ x: e.body.position.x, y: e.body.position.y + up, z: e.body.position.z });
+  const at = (e, up = 4) => ({ x: e.body.position.x, y: e.body.position.y + up, z: e.body.position.z }), alSemi = () => ({ x: Math.min(53, semi.x), y: 6, z: -13 });
   const on = (m) => cur.includes(m), go = (m, then) => (on(m) ? then : { text: `Subite a: ${m.name} (tecla ${m.num})`, at: m.fixed ? { x: m.body.position.x, y: 5, z: m.body.position.z } : at(m) });
   const { excavadora: ex, volcador: vo, topadora: to, cemento: ce, torre } = byId;
   if (obra.done) return { text: '¡Misión cumplida! Jugá libre o elegí otra', at: null };
+  if (semi.traba) { const t = semi.traba; return t.player && cur.includes(t) ? { text: '¡Dejá pasar al camión!', at: alSemi() } : { text: `Sacá ${nombre(t)}: tapa el camino del camión`, at: at(t) }; }
   const tapa = on(torre) || (cur.some((m) => m.crane && m.cargo)) || !obra.def.escuela && obra.siteReady && (obra.apilando || steps().find((s) => s.id === 'llenar').p >= 1) ? estorboHint() : null;
   if (tapa) return { text: `Sacá ${nombre(tapa)}: está donde va la próxima pieza`, at: at(tapa) };
   if (obra.def.escuela) {
@@ -467,19 +478,22 @@ export function hint(cur) {
   if (S.apilar >= 1) {
     if (S.tramos >= 1 && S.alisar < 1) return ayuda(go, on, at);
     if (S.tramos >= 1) return go(vo, vo.load >= 3.9 ? { text: 'Cruzá el puente con el camión cargado', at: { x: vo.body.position.x < 0 ? 9 : -9, y: 5, z: 0 } } : { text: 'Cargá el camión en la planta de asfalto', at: { ...PLANTA, y: 10 } });
-    const k = S.tramos < 1 ? 'puente' : S.techo < 1 ? 'techo' : 'antena', nm = { puente: 'el tramo', techo: 'el techo', antena: 'la antena' }[k], r = ents.find((e) => e.kind === k && !e.slot);
+    const k = S.tramos < 1 ? 'puente' : S.techo < 1 ? 'techo' : 'antena', nm = { puente: 'el tramo', techo: 'el techo', antena: 'la antena' }[k], r = ents.find((e) => e.kind === k && !e.slot && !e.viaja && (e.listo || !e.montado));
+    if (!r && !(torre.cargo && torre.cargo.kind === k)) return { text: `Ya viene el camión con ${k === 'puente' ? 'los tramos' : nm}`, at: alSemi() };
     return go(torre, torre.cargo && torre.cargo.kind === k ? { text: `Soltá ${nm} en el lugar verde`, at: { x: 0, y: obra.def.ny * BH + 6, z: 0 } } : { text: `Hacé clic en ${nm} para agarrar${k === 'antena' ? 'la' : 'lo'}`, at: r ? at(r, 6) : null });
   }
   const ready = ents.find((e) => e.kind === 'bloque' && e.filled && !e.slot && !e.carrier && Math.hypot(e.body.position.x, e.body.position.z + 17) < 31);
   if (torre.cargo && torre.cargo.filled) return { text: 'Llevalo al lugar verde y hacé clic para soltar', at: { x: 0, y: 12, z: 0 } };
   if (ready && (on(torre) || S.llenar >= 1 || obra.apilando)) return go(torre, { text: 'Hacé clic en un bloque lleno', at: at(ready, 3) });
-  const em = ents.find((e) => e.kind === 'bloque' && !e.filled && !e.slot);
+  const em = ents.find((e) => e.kind === 'bloque' && !e.filled && !e.slot && !e.viaja);
   if (ce.tank < 0.3) return go(ce, { text: 'Cargá cemento junto al silo', at: { ...MIX, y: 4 } });
-  return go(ce, { text: 'Estacioná cerca y mantené clic en un bloque vacío', at: em ? at(em, 3) : null });
+  if (!em) return { text: 'Esperá: ya viene el camión con más bloques', at: alSemi() };
+  return go(ce, { text: 'Estacioná cerca y mantené clic en un bloque vacío', at: at(em, 3) });
 }
 
 /* ---------- Escenario ---------- */
 export function buildScenery() {
+  armarCarril();
   const silo = M.silo(); silo.position.set(28, 0, 12); scene.add(silo);
   addEntity({ kind: 'silo', mass: 0, mesh: silo, pos: [28, 0, 12], shapes: [boxShape(2, 5.5, 2, [0, 5.5, 0])], contacts: [] });
   terrain.lockArea(28, 12, 3, 3); terrain.lockArea(0, -17, 2.6, 2.6);
@@ -500,7 +514,7 @@ export function buildScenery() {
   for (let i = 0; i < 6; i++) add('barril', 39 + (i % 3) * 1.4, 33 + (i > 2 ? 1.4 : 0), { ...cube(0.48, 0.7, 0.48), mass: 45 });
   for (let i = 0; i < 3; i++) add('tubo', 4 + i * 2, 27, { ...cube(0.52, 0.55, 2), mass: 900 });
   [[-9.5, 14], [-7, 17], [9.5, 11], [24, 1], [32, 1], [-22, 4], [-22, 16]].forEach(([x, z]) => add('cono', x, z, { ...cube(0.38, 0.5, 0.38), mass: 8 }));
-  const T = [[-48, 0], [-47, 14], [-45, 28], [-38, 38], [-20, 42], [-6, 40], [10, 43], [22, 45], [40, 44], [48, 30], [47, 14], [46, 0], [47, -14], [44, -27], [-49, -14], [-49, -36], [0, 34], [-30, 30], [47, -40]];
+  const T = [[-48, 0], [-47, 14], [-45, 28], [-38, 38], [-20, 42], [-6, 40], [10, 43], [22, 45], [40, 44], [48, 30], [47, 14], [46, 0], [47, -22], [44, -30], [-49, -14], [-49, -36], [0, 34], [-30, 30], [47, -40]];
   T.forEach(([x, z]) => { terrain.lockArea(x, z, 1, 1); plant(arbol(x, z), 17, true); });
   function arbol(x, z) { return add('arbol', x, z, { y: 2.55, shapes: [boxShape(0.35, 1.2, 0.35, [0, -1.35, 0]), { shape: new C.Sphere(1.3), at: [0, 0.4, 0] }], contacts: [...boxCorners(0.6, 0.1, 0.6, -2.45), { p: new C.Vec3(0, 0.6, 0), r: 1.4 }], mass: 800, top: 1.5 }); }
 }

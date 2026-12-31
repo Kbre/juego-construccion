@@ -16,7 +16,7 @@ const xDe = (i) => -LX + i * PASO, ruido = (k) => ((k * 7919) % 13) / 13;
 function pintar(i, j) {
   const k = i * NZ + j, s = st[k], y = [0.06, 0.12, 0.09][s], raya = s === 2 && j === 4 && i % 5 < 3, x0 = xDe(i), x1 = x0 + PASO, z0 = ZS[j], z1 = ZS[j + 1], a = alto[i] + y, b = alto[i + 1] + y;
   pos.set([x0, a, z0, x0, a, z1, x1, b, z0, x1, b, z0, x0, a, z1, x1, b, z1], k * 18);
-  c.set(raya ? '#ffffff' : s === 2 ? '#33373d' : s === 1 ? '#17191c' : '#c3b9a6'); if (!raya) c.multiplyScalar(s === 2 ? 1 : 0.96 + 0.08 * ruido(k)); // sin alisar se ve granulado
+  c.set(raya ? '#ffffff' : s === 2 ? '#33373d' : s === 1 ? '#17191c' : Math.abs(x0 + PASO / 2) < 5.33 ? '#c4cbd1' : '#c3b9a6'); if (!raya) c.multiplyScalar(s === 2 ? 1 : 0.96 + 0.08 * ruido(k)); // sin alisar se ve granulado
   for (let q = 0; q < 6; q++) col.set([c.r, c.g, c.b], k * 18 + q * 3);
 }
 function todo() { for (let i = 0; i <= NX; i++) alto[i] = terrain.top(xDe(i), 0, 99); for (let k = 0; k < TOT; k++) pintar((k / NZ) | 0, k % NZ); subir(); geo.computeVertexNormals(); }

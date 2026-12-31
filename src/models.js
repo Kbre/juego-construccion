@@ -229,7 +229,8 @@ export function viejo() { // edificio abandonado
 export const escombro = () => part([box(1.05, 0.8, 1, '#a89f92', [0, 0, 0], [0.1, 0.2, 0.05], 0.12), box(0.7, 0.6, 0.8, '#8f877b', [0.25, 0.12, -0.2], [0.5, 0.4, 0.2], 0.1), cyl(0.04, 0.04, 1.5, '#8a5a3a', [0.1, 0.2, 0.2], [0.5, 0, 1.1], 6)]);
 export const pilar = () => part([box(B, BH, B, '#c4cbd1', [0, 0, 0], undefined, 0.1), box(B + 0.1, 0.3, B + 0.1, '#a7b0b8', [0, BH / 2 - 0.16, 0], undefined, 0.05), ...[0, 1, 2, 3].flatMap((s) => { const a = (s * Math.PI) / 2; return [-1, 0, 1].map((k) => b0(0.12, BH - 0.4, 0.06, '#a7b0b8', [Math.cos(a) * k + Math.sin(a) * 1.76, -0.1, -Math.sin(a) * k + Math.cos(a) * 1.76], [0, a, 0])); })]);
 export const TR = { l: 3.55, w: 6.4 }; // tramo de puente
-export const tramo = () => part([b0(TR.l - 0.02, 0.5, TR.w, '#8d969f', [0, 0, 0]), b0(TR.l - 0.02, 0.04, TR.w - 0.9, '#4a5058', [0, 0.25, 0]), ...[-1, 1].map((k) => b0(1, 0.03, 0.16, '#ffffff', [k * 0.9, 0.275, 0])),
+export const tramo = (asfaltado) => part([b0(TR.l - 0.02, 0.5, TR.w, '#aab2b9', [0, 0, 0]), b0(TR.l - 0.02, 0.04, TR.w - 0.9, asfaltado ? '#4a5058' : '#c4cbd1', [0, 0.25, 0]), // llega de cemento; ya terminado, en la ciudad, se ve asfaltado
+  ...(asfaltado ? [-1, 1].map((k) => b0(1, 0.03, 0.16, '#ffffff', [k * 0.9, 0.275, 0])) : []),
   ...[-1, 1].flatMap((s) => [b0(TR.l - 0.02, 0.16, 0.14, '#e8453c', [0, 1.05, s * 3.08]), b0(TR.l - 0.02, 0.1, 0.1, '#ffffff', [0, 0.7, s * 3.08]), ...[-1.5, 0, 1.5].map((x) => b0(0.14, 0.9, 0.14, '#e8453c', [x, 0.65, s * 3.08]))])]);
 export function antena() { // base en y = -1.4
   const l = [cyl(0.9, 0.9, 0.25, GREY, [0, -1.27, 0], undefined, 18), cyl(0.12, 0.12, 5.2, METAL, [0, 1.3, 0]), ball(0.26, '#ff3b30', [0, 4.0, 0], 10)];

@@ -141,6 +141,14 @@ export class Terrain {
     if (fijo) for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) if (Math.abs(i * S - HALF - x) <= hx && Math.abs(j * S - HALF - z) <= hz) { const k = j * W + i; this.h[k] = 0; this.dug[k] = 0; this.cem[k] = 0; this.dirt[k] = 1; }
     this.dirtyAll(); this.onChange && this.onChange(x, z, hx + hz);
   }
+  carril(x0, z0, hondo) { // zanja con los costados en rampa, desde x0 hasta el borde del mapa: por ahí entra el semi. No se puede cavar
+    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
+      const x = i * S - HALF, z = Math.abs(j * S - HALF - z0), k = j * W + i, e = clamp((x - x0) / 2, 0, 1) * clamp((3.8 - z) / 1.6, 0, 1);
+      if (e <= 0.02 || (z >= 3 && x >= 50)) continue;
+      this.h[k] = -hondo * e; this.dirt[k] = 1; this.cem[k] = 0.85; this.lock[k] = 1;
+    }
+    this.dirtyAll();
+  }
   relax(x, z, r, it = 3, step = MAX_STEP) {
     const [i0, j0, i1, j1] = this.range(x, z, r), h = this.h;
     const pair = (a, b) => {

@@ -13,7 +13,7 @@ const $ = (q) => document.querySelector(q), clamp = (v, a, b) => Math.min(b, Mat
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 document.body.prepend(renderer.domElement);
 const cv = renderer.domElement;
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.enabled = true; renderer.localClippingEnabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 scene.background = new THREE.Color('#9fdcf5'); scene.fog = new THREE.Fog('#d3ecdf', 100, 360);
 scene.add(new THREE.HemisphereLight('#ffffff', '#b9a07a', 1.9));
 const sun = new THREE.DirectionalLight('#fff3da', 2.3);
@@ -267,7 +267,7 @@ function updateAim(p) {
   if (p.toque) { p.aim.x = p.toque.x; p.aim.z = p.toque.z; }
   else if (TACTIL && !p.keysAim) p.toque = { desde: O.clone(), hacia: dir.clone(), x: p.aim.x, z: p.aim.z };
   p.ring.visible = m.id !== 'topadora' && m.id !== 'volcador' && m.id !== 'aplanadora' && m.id !== 'asfaltadora';
-  const e = p.aim.ent, t = m.id === 'cemento' ? m.target : m.crane && !m.cargo && e && !e.fixed && !e.slot && e.body.type === C.Body.DYNAMIC ? e : null;
+  const e = p.aim.ent, t = m.id === 'cemento' ? m.target : m.crane && !m.cargo && e && !e.fixed && !e.slot && (e.listo || e.body.type === C.Body.DYNAMIC) ? e : null;
   // Aro verde y grande: desde acá la herramienta funciona sobre ese objeto
   p.ring.material.color.set(t ? '#3dff7c' : p.i ? '#38d0f2' : '#ffe14d'); p.ring.scale.setScalar(t ? 2.6 : 1);
   if (t) p.ring.position.set(t.body.position.x, t.body.position.y + t.attachY + 0.2, t.body.position.z);
@@ -303,7 +303,7 @@ function drawBar() {
 const HTMLK = (k) => `<kbd>${k}</kbd>`;
 let uiT = 0;
 // El tablero de la misión: barra grande en la tarea del momento y finita en las otras que ya tienen algo hecho.
-// De a dos va al medio de la pantalla: el texto centrado y, de cada lado, la barra y la tilde de cada jugador
+// De a dos va al medio de la pantalla, con el texto centrado; en el entrenamiento, además, cada jugador tiene de su lado su barra y su tilde
 function lista(titulo, ...SS) {
   const el = $('#mis'), ol = el.querySelector('ol'), par = SS.length > 1, k = SS.length + '-' + SS[0].length, B = '<div class="b"><i></i></div>';
   const cur = SS.map((S) => (S.some((s) => 'ahora' in s) ? S.findIndex((s) => s.ahora && s.p < 1) : S.findIndex((s) => s.p < 1)));
@@ -335,7 +335,7 @@ function updateUI(dt) {
   if ((uiT -= dt) > 0) return;
   uiT = 0.15;
   const dos = st.n === 2 && !!obra.def.escuela; document.body.classList.toggle('dos', dos);
-  lista(`Misión ${obra.n}: ${obra.def.name}`, ...(st.n === 2 ? [steps(0), steps(1)] : [steps(0)]));
+  lista(`Misión ${obra.n}: ${obra.def.name}`, ...(dos ? [steps(0), steps(1)] : [steps(0)])); // la obra es de los dos: una sola barra. En el entrenamiento, una por jugador
   $('#next').style.display = obra.done ? 'block' : 'none'; st.tab = $('#mis').getBoundingClientRect().bottom;
   const h = hint(active().map((p) => p.m));
   arrow.visible = !!h.at; if (h.at) arrow.base = h.at;
