@@ -135,7 +135,7 @@ export class Terrain {
     const s = Math.sin(yaw), c = Math.cos(yaw);
     this.each(x, z, hx + hz, (k, vx, vz) => { const a = vx - x, b = vz - z; if (Math.abs(a * c - b * s) < hx && Math.abs(a * s + b * c) < hz) this.asf[k] = 1; });
   }
-  limpiarAsfalto() { this.asf.fill(0); this.dirtyAll(); }
+  limpiarAsfalto() { this.asf.fill(0); for (const k of this.fijo || []) this.asf[k] = 1; this.dirtyAll(); }
   aplanar(x, z, hx, hz, fijo) { // piso parejo para un edificio; fijo: no se puede cavar
     this.lockArea(x, z, hx, hz, fijo ? 1 : 0);
     if (fijo) for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) if (Math.abs(i * S - HALF - x) <= hx && Math.abs(j * S - HALF - z) <= hz) { const k = j * W + i; this.h[k] = 0; this.dug[k] = 0; this.cem[k] = 0; this.dirt[k] = 1; }
@@ -211,6 +211,19 @@ export class Terrain {
       else if (x <= SITE) this.h[k] = 0;
     }
     this.bridge = true; this.dirtyAll(); this.onChange && this.onChange(0, 0, 14);
+  }
+  // El puente ya terminado, en la ciudad: el mismo arroyo y las mismas subidas, asfaltadas. No se puede cavar
+  arroyo(x0, z0, top) {
+    if (this.fijo) return;
+    this.fijo = [];
+    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
+      const x = Math.abs(i * S - HALF - x0), z = Math.abs(j * S - HALF - z0), k = j * W + i;
+      if (x < 4.6 && z < 7.9) { this.h[k] = -1.6 * smooth(7.6, 4, z); this.dug[k] = 1; }
+      else if (x < 12.4 && z < 3.8) { this.h[k] = top * clamp((12 - x) / 6.7, 0, 1); this.cem[k] = 1; if (z < 3) { this.asf[k] = 1; this.fijo.push(k); } }
+      else continue;
+      this.lock[k] = 1;
+    }
+    this.dirtyAll(); this.onChange && this.onChange(x0, z0, 14);
   }
   clearBridge() {
     if (!this.bridge) return;

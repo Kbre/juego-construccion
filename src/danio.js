@@ -16,7 +16,7 @@ const sucio = Object.assign(mat.clone(), { color: new THREE.Color('#c4bcb0') }),
 const rotos = []; // { e, piezas, sacado }
 const rnd = (a) => (Math.random() - 0.5) * 2 * a, vx = new THREE.Vector3(), qx = new THREE.Quaternion();
 const OTROS = { bloque: 'el bloque suelto', escombro: 'el escombro', pedazo: 'los pedazos', techo: 'el techo', antena: 'la antena', puente: 'el tramo' };
-export const nombre = (e) => (e.isMachine ? (e.id === 'volcador' || e.id === 'cemento' ? 'el ' : 'la ') + e.name.toLowerCase() : e.smash ? 'la bola' : OTROS[e.kind] || (T[e.tipo] ? T[e.tipo][2] : 'lo que está ahí'));
+export const nombre = (e) => (e.isMachine ? (e.id === 'volcador' || e.id === 'cemento' ? 'el ' : 'la ') + e.name.toLowerCase() : e.smash ? 'la bola' : e.nom || OTROS[e.kind] || (T[e.tipo] ? T[e.tipo][2] : 'lo que está ahí'));
 
 export function iniciarDanio() {
   for (const e of ents) if (e.kind === 'cosa' && T[e.tipo]) e.vida = 1;

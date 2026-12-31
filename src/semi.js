@@ -34,18 +34,18 @@ function modelo() {
   return { root, ruedas: [...w.map((o) => [o, 0.72]), ...w2.map((o) => [o, 0.44])] };
 }
 function tunel() { // boca hacia +Z, piso en y = 0
-  const g = new THREE.Group(), s = new THREE.Shape(), h = new THREE.Path(), R = 2.9, A = 2.9;
-  s.moveTo(-7, 0); s.lineTo(-7, 4.6); s.quadraticCurveTo(-4.6, 8, 0, 8); s.quadraticCurveTo(4.6, 8, 7, 4.6); s.lineTo(7, 0);
-  h.moveTo(-R, 0); h.lineTo(-R, A); h.absarc(0, A, R, Math.PI, 0, true); h.lineTo(R, 0); s.holes.push(h);
+  const g = new THREE.Group(), s = new THREE.Shape(), h = new THREE.Path(), R = 2.9, A = 4.5; // entra justo la torre del castillo
+  s.moveTo(-7, 0); s.lineTo(-7, 6.2); s.quadraticCurveTo(-4.6, 9.6, 0, 9.6); s.quadraticCurveTo(4.6, 9.6, 7, 6.2); s.lineTo(7, 0);
+  h.moveTo(R, 0); h.lineTo(R, A); h.absarc(0, A, R, 0, Math.PI, false); h.lineTo(-R, 0); s.holes.push(h); // al revés que el contorno: si no, no se dibuja la pared de adentro y se ve el pasto
   const l = [paint(new THREE.ExtrudeGeometry(s, { depth: 1.2, bevelEnabled: false, curveSegments: 20 }), '#b7aea2', [0, 0, -1.2])];
   for (let i = 0; i <= 12; i++) { const a = (i / 12) * Math.PI, c = i % 2 ? '#8f877c' : '#a39a8e'; l.push(box(0.75, 0.72, 0.5, i === 6 ? HAZ : c, [Math.cos(a) * (R + 0.35), A + Math.sin(a) * (R + 0.35), 0.1], [0, 0, a], 0.07)); }
-  for (const q of [-1, 1]) for (let i = 0; i < 4; i++) l.push(box(0.8, 0.68, 0.5, i % 2 ? '#a39a8e' : '#8f877c', [q * (R + 0.35), 0.34 + i * 0.7, 0.1], undefined, 0.07));
-  for (const [x, y] of [[-5.4, 1], [-4.9, 3.2], [5.3, 1.6], [5.0, 3.9], [-3.2, 6.9], [3.4, 6.7], [-5.9, 2.3], [5.9, 2.9]]) l.push(box(1.1, 0.5, 0.12, '#a89f93', [x, y, 0.02], undefined, 0));
+  for (const q of [-1, 1]) for (let i = 0; i < 6; i++) l.push(box(0.8, 0.68, 0.5, i % 2 ? '#a39a8e' : '#8f877c', [q * (R + 0.35), 0.34 + i * 0.7, 0.1], undefined, 0.07));
+  for (const [x, y] of [[-5.4, 1], [-4.9, 3.2], [5.3, 1.6], [5.0, 3.9], [-3.6, 8], [3.7, 7.9], [-5.9, 2.3], [5.9, 2.9]]) l.push(box(1.1, 0.5, 0.12, '#a89f93', [x, y, 0.02], undefined, 0));
   l.push(b0(2 * R, 0.04, 14, '#6d6a66', [0, 0.02, -7]));
   g.add(part(l));
   const neg = new THREE.MeshBasicMaterial({ color: '#17151c', side: THREE.DoubleSide }), tubo = new THREE.Shape(); tubo.moveTo(-R, 0); tubo.lineTo(-R, A); tubo.absarc(0, A, R, Math.PI, 0, true); tubo.lineTo(R, 0);
-  const f = new THREE.Mesh(new THREE.ShapeGeometry(tubo, 20), neg); f.position.z = -1.5; g.add(f);
-  const loma = new THREE.Mesh(new THREE.SphereGeometry(1, 30, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshPhongMaterial({ color: '#74c455', shininess: 5 })); loma.scale.set(13, 8.6, 8); loma.position.set(0, -0.1, -9.7); loma.receiveShadow = loma.castShadow = true; g.add(loma);
+  const f = new THREE.Mesh(new THREE.ShapeGeometry(tubo, 20), neg); f.position.z = -1.1; g.add(f);
+  const loma = new THREE.Mesh(new THREE.SphereGeometry(1, 30, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshPhongMaterial({ color: '#74c455', shininess: 5 })); loma.scale.set(13, 10.2, 8); loma.position.set(0, -0.1, -9.7); loma.receiveShadow = loma.castShadow = true; g.add(loma);
   g.add(part([cyl(0.13, 0.13, 3.6, DARK, [4.6, 1.8, 2.2]), box(0.8, 1.7, 0.5, DARK, [4.6, 4.2, 2.2], undefined, 0.1), ]));
   const luz = (y) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.27, 14, 10), new THREE.MeshBasicMaterial()); m.position.set(4.6, y, 2.42); g.add(m); return m.material; };
   luces.push(luz(4.6), luz(3.85));
@@ -87,6 +87,8 @@ const q0 = new C.Quaternion(), qT = new C.Quaternion().setFromEuler(0, Math.PI /
 const FORMAS = {
   bloque: LUG.map((z) => [z, PISO + 0.06 + BH / 2, q0]),
   puente: [[-8.0, PISO + 0.33, qT], [-14.9, PISO + 0.33, qT, 2], [-14.9, PISO + 1.75, qT]], // el tercero, apoyado en las barandas del de abajo
+  techo: LUG.map((z) => [z, PISO + 0.66, q0]),
+  mitad: [[-8.1, PISO + 0.66, qT], [-15.4, PISO + 0.66, qT]],
   antena: [[-12.5, PISO + 0.95, qA]],
 };
 const lugar = (c, p) => p.set(semi.x + c.f[0], c.f[1] - HON, TZ);
@@ -137,7 +139,7 @@ export function moverSemi(dt) {
   if (s.fase === 'afuera') {
     if ((s.espera -= dt) > 0) return;
     const q = s.pedido(); if (!q) { s.espera = 0.5; return; }
-    FORMAS[q.kind].slice(0, q.n).forEach((f) => { const e = q.crear(s.x + f[0], 3, TZ); subir(e, f); e.mesh.visible = false; });
+    FORMAS[q.kind].slice(0, q.n).forEach((f, i) => { const e = q.crear(s.x + f[0], 3, TZ, i); subir(e, f); e.mesh.visible = false; });
     s.fase = 'entra'; s.v = 0; luz(true); acomodar();
   }
   if (s.fase === 'listo') {

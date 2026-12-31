@@ -7,6 +7,7 @@ import { lecciones, quitarAro } from './aprender.js';
 import { nombre } from './danio.js';
 import { calle, abrirCalle, verCalle, ayuda } from './calle.js';
 import { proxima, usa, TOTAL } from './turnos.js';
+import { piezas, modeloTecho, almena } from './techos.js';
 import { SITE } from './terrain.js';
 import { audio } from './audio.js';
 import { semi, moverSemi, reiniciarSemi, armarCarril, volverAlSemi } from './semi.js';
@@ -14,9 +15,9 @@ import { semi, moverSemi, reiniciarSemi, armarCarril, volverAlSemi } from './sem
 const { B, BH } = M;
 export const OBRAS = [
   { name: 'Aprendizaje', escuela: true, nx: 1, nz: 1, ny: 1, tierra: 4, cols: ['#ffd97a'], txt: 'Practicá con cada máquina, una por una.' },
-  { name: 'Casita', nx: 2, nz: 2, ny: 1, roof: 'casa', tierra: 6, cols: ['#ffd97a', '#ffb38a'], txt: 'Tu primera obra, de principio a fin.' },
-  { name: 'Escuela', despejar: true, nx: 2, nz: 2, ny: 2, roof: 'plano', tierra: 8, cols: ['#7cc7f2', '#f28fb0'], txt: 'Sacá los árboles y el auto viejo con la grúa.' },
-  { name: 'Castillo', demoler: true, nx: 3, nz: 2, ny: 2, roof: 'castillo', tierra: 8, cols: ['#c3cbd6', '#a9b4c4'], txt: 'Demolé el edificio viejo y llevate los escombros.' },
+  { name: 'Casita', nx: 2, nz: 1, ny: 1, roof: 'casa', tierra: 6, cols: ['#ffd97a', '#ffb38a'], txt: 'Tu primera obra, de principio a fin.' },
+  { name: 'Escuela', despejar: true, nx: 2, nz: 2, ny: 2, roof: 'escuela', tierra: 8, cols: ['#7cc7f2', '#f28fb0'], txt: 'Sacá los árboles y el auto viejo con la grúa.' },
+  { name: 'Castillo', demoler: true, almenas: true, nx: 3, nz: 2, ny: 2, roof: 'castillo', tierra: 8, cols: ['#c3cbd6', '#a9b4c4'], txt: 'Demolé el edificio viejo y llevate los escombros.' },
   { name: 'Rascacielos', viento: true, antena: true, nx: 2, nz: 2, ny: 4, roof: 'rascacielos', tierra: 12, cols: ['#6ad0b3', '#8aa7f5', '#f2b56b', '#c79af0'], txt: 'Apilá con viento y poné la antena arriba de todo.' },
   { name: 'Puente', puente: true, nx: 2, nz: 2, ny: 1, tierra: 6, cols: ['#c4cbd1'], txt: 'Armá un puente, asfaltá la calle y cruzá con el camión cargado.' },
 ];
@@ -31,7 +32,7 @@ try {
 const guardar = () => { try { localStorage.setItem('progreso', JSON.stringify(progreso)); } catch { /* sin guardado */ } };
 const VIAJE = 4; // bloques que trae el semi en cada viaje
 const Y0 = 0.08, NOROT = new C.Quaternion();
-export const obra = { n: 0, def: null, slots: [], roofSlot: null, extra: [], items: [], lec: 0, dirt: 0, level: 0, siteReady: false, done: false, onDone: null };
+export const obra = { n: 0, def: null, slots: [], techos: [], extra: [], items: [], lec: 0, dirt: 0, level: 0, siteReady: false, done: false, onDone: null };
 let toastAll = () => {}; // toastAll(texto, i): sin i, a los dos. Solo para lo que cambia la obra de los dos
 const avisarA = (m, t) => m.player && m.player.say(t); // lo que hizo una máquina le importa solo a quien la maneja
 export const setToast = (f) => { toastAll = f; };
@@ -62,10 +63,9 @@ hooks.fill = (e, a) => {
     const p = e.body.position; puff(p.x, p.y + 1.5, p.z, 24, CONFETI, { speed: 4, up: 2 }); audio.good(); avisarA(byId.cemento, '¡Bloque listo para la grúa!');
   }
 };
-function makeRoof(def, x, y, z) {
-  const w = def.nx * B, d = def.nz * B, top = { casa: 3.2, castillo: 3.5, plano: 1.8, rascacielos: 1.8 }[def.roof];
-  const inner = M.roof(def.roof, w, d), g = new THREE.Group(); inner.position.y = -0.6; g.add(inner);
-  return addEntity({ kind: 'techo', mass: 900, mesh: g, pos: [x, y, z], attachY: top - 0.6, halfH: 0.6, shapes: [boxShape(w / 2, 0.6, d / 2)], contacts: boxCorners(w / 2, 0.6, d / 2) });
+function makeTecho(p, x, y, z) {
+  const { g, correas } = modeloTecho(p), w = p.w - 0.06, d = p.d - 0.06, c = p.cuerpo;
+  return addEntity({ kind: 'techo', k: p.k, nom: p.nom, correas, mass: 900, mesh: g, pos: [x, y, z], attachY: p.alto - 0.6, shapes: [boxShape(w / 2, 0.6, d / 2), ...(c ? [boxShape(c[0], c[1] / 2 - 0.3, c[0], [0, c[1] / 2 + 0.3, 0])] : [])], contacts: [...boxCorners(w / 2, 0.6, d / 2), ...(c ? boxCorners(c[0], 0.1, c[0], c[1] - 0.1).slice(0, 8).filter((q) => q.p.y > c[1] - 0.1) : [])] });
 }
 function makeAntena(x, y, z) {
   return addEntity({ kind: 'antena', mass: 300, mesh: M.antena(), pos: [x, y, z], attachY: 4.1, angDamp: 0.5, shapes: [boxShape(0.75, 0.13, 0.75, [0, -1.27, 0]), boxShape(0.12, 2.6, 0.12, [0, 1.3, 0])], contacts: [...boxCorners(0.85, 0.05, 0.85, -1.35), { p: new C.Vec3(0, 4, 0), r: 0.2 }] });
@@ -86,12 +86,14 @@ function makeSlots(def) {
   const a = [];
   if (def.puente) { for (const x of [-1.78, 1.78]) for (const z of [-1.76, 1.76]) a.push({ x, y: TOPE - 0.5 - BH / 2, z, lv: 0, id: `${x},${z}`, ent: null }); return a; }
   for (let y = 0; y < def.ny; y++) for (let z = 0; z < def.nz; z++) for (let x = 0; x < def.nx; x++)
-    a.push({ x: (x - (def.nx - 1) / 2) * B, y: Y0 + BH / 2 + y * BH, z: (z - (def.nz - 1) / 2) * B, lv: y, id: `${x},${z}`, ent: null });
+    a.push({ x: (x - (def.nx - 1) / 2) * B, y: Y0 + BH / 2 + y * BH, z: (z - (def.nz - 1) / 2) * B, lv: y, id: `${x},${z}`, almena: !!def.almenas && y === def.ny - 1 && x === 1, ent: null });
   return a;
 }
+const makeTechos = (def) => piezas(def.roof).map((p) => ({ x: p.x, z: p.z, y: Y0 + def.ny * BH + 0.6, k: p.k, w: p.w, d: p.d, p, ent: null }));
+const techado = () => obra.techos.every((s) => s.ent);
 function makeExtra(def) { // lo que va después de las paredes, además del techo
   if (def.puente) return [-1, 0, 1].map((i) => ({ x: i * M.TR.l, y: TOPE - 0.25, z: 0, ent: null }));
-  if (def.antena) return [{ x: (def.nx * B) / 2 - 0.8, y: Y0 + def.ny * BH + 0.4 + 1.4, z: (def.nz * B) / 2 - 0.8, ent: null }];
+  if (def.antena) return [{ x: B / 2, y: Y0 + def.ny * BH + 0.51 + 1.4, z: 1.7, ent: null }];
   return [];
 }
 // Lo que queda fuera del alcance de la grúa torre no cuenta: aparece un reemplazo
@@ -103,8 +105,8 @@ function targets(e) {
   if (!obra.siteReady || obra.done) return [];
   if (e.kind === 'bloque' && e.filled) return free();
   if (e.slot || !wallsUp()) return [];
-  if (e.kind === 'techo') return [obra.roofSlot];
-  if (e.kind === 'puente' || (e.kind === 'antena' && obra.roofSlot.ent)) return obra.extra.filter((s) => !s.ent);
+  if (e.kind === 'techo') return obra.techos.filter((s) => !s.ent && s.k === e.k);
+  if (e.kind === 'puente' || (e.kind === 'antena' && techado())) return obra.extra.filter((s) => !s.ent);
   return [];
 }
 function put(e, s, quick) {
@@ -112,8 +114,9 @@ function put(e, s, quick) {
   setStatic(e);
   const p1 = new C.Vec3(s.x, s.y, s.z);
   // Se endereza al cuarto de vuelta más cercano
-  const f = b.quaternion.vmult(C.Vec3.UNIT_Z), q = e.kind === 'bloque' ? Math.PI / 2 : Math.PI, yaw = Math.round(Math.atan2(f.x, f.z) / q) * q;
+  const f = b.quaternion.vmult(C.Vec3.UNIT_Z), q = e.kind === 'bloque' ? Math.PI / 2 : e.kind === 'techo' ? Math.PI * 2 : Math.PI, yaw = Math.round(Math.atan2(f.x, f.z) / q) * q;
   const q1 = new C.Quaternion().setFromEuler(0, yaw, 0);
+  if (s.almena && e.kind === 'bloque') { const a = (e.almena = almena()); a.position.y = BH / 2; a.rotation.y = (s.z > 0 ? 0 : Math.PI) - (quick ? 0 : yaw); e.mesh.add(a); }
   if (quick) { b.position.copy(p1); b.quaternion.copy(NOROT); b.aabbNeedsUpdate = true; return; }
   e.tween = { t: 0, p0: b.position.clone(), p1, q0: b.quaternion.clone(), q1, done: () => { audio.thud(9); puff(s.x, s.y - 1, s.z, 18, '#e6cfa8', { speed: 4, spread: 4, size: 0.3 }); placedOne(e); } };
 }
@@ -121,17 +124,17 @@ const armado = () => obra.extra.length > 0 && obra.extra.every((s) => s.ent);
 function placedOne(e) {
   const d = obra.def;
   if (d.escuela) return;
-  if (e.kind === 'techo' && !d.antena) return finish();
+  if (e.kind === 'techo' && techado() && !d.antena) return finish();
   if (e.kind === 'antena') return finish();
   audio.good();
-  if (e.kind === 'techo') toastAll('¡Techo listo! Falta la antena');
+  if (e.kind === 'techo') techado() && toastAll('¡Techo listo! Falta la antena');
   else if (e.kind === 'puente') armado() && toastAll('¡Puente armado! Ahora hay que asfaltar la calle');
-  else if (wallsUp()) toastAll(d.puente ? '¡Pilares listos! Ahora los tramos' : '¡Paredes listas! Ahora falta el techo');
+  else if (wallsUp()) toastAll(d.puente ? '¡Pilares listos! Ahora los tramos' : d.almenas ? '¡Paredes listas! Ahora faltan las torres' : '¡Paredes listas! Ahora falta el techo');
 }
 /* Lugar ocupado: algo (que no sea parte del edificio) se mete en el espacio de la pieza */
 const O0 = new C.Vec3(), dif = new C.Vec3(), pw = new C.Vec3(), qw = new C.Quaternion(), eje = new C.Vec3();
-function medida(q) { // mitad de cada lado, con un margen para lo que apenas roza
-  const d = obra.def, h = q === 'techo' ? [(d.nx * B) / 2, 0.6, (d.nz * B) / 2] : q === 'puente' ? [M.TR.l / 2, 0.8, M.TR.w / 2] : q === 'antena' ? [0.8, 1.3, 0.8] : [B / 2, BH / 2, B / 2];
+function medida(q, s) { // mitad de cada lado, con un margen para lo que apenas roza
+  const h = q === 'techo' ? [s.w / 2, 0.6, s.d / 2] : q === 'puente' ? [M.TR.l / 2, 0.8, M.TR.w / 2] : q === 'antena' ? [0.8, 1.3, 0.8] : [B / 2, BH / 2, B / 2];
   return [h[0] - 0.2, h[1] - 0.1, h[2] - 0.2];
 }
 const cajas = {};
@@ -147,12 +150,12 @@ function toca(b, s, h, sube) {
   });
 }
 function estorbo(s, e, q = e.kind) {
-  const h = medida(q), ex = byId.excavadora, sube = q === 'puente' ? 0.55 : 0; // el tramo es fino: también cuenta lo que esté parado encima
+  const h = medida(q, s), ex = byId.excavadora, sube = q === 'puente' ? 0.55 : 0; // el tramo es fino: también cuenta lo que esté parado encima
   for (const o of ents) if (o !== e && !o.slot && !o.tween && !o.fixed && o.kind !== 'base' && o.body.shapes.length && toca(o.body, s, h, sube)) return o;
   return ex !== e && [ex.arm, ...ex.limbs.map((l) => l.b)].some((b) => toca(b, s, h, sube)) ? ex : null; // el brazo de la excavadora también molesta
 }
 function lugarPara(e) {
-  const p = e.body.position; let best = null, bd = e.kind === 'techo' ? 4 : e.kind === 'bloque' ? 2.7 : 3.2;
+  const p = e.body.position; let best = null, bd = e.kind === 'bloque' || e.kind === 'techo' ? 2.7 : 3.2;
   for (const s of targets(e)) { const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < bd) { bd = d; best = s; } }
   return best;
 }
@@ -160,8 +163,8 @@ hooks.tapado = (e) => { const s = lugarPara(e), o = s && estorbo(s, e); return o
 // Si todos los lugares que siguen están ocupados, lo primero que hay que sacar
 function estorboHint() {
   if (!obra.siteReady || obra.done) return null;
-  const w = wallsUp(), t = !w ? free() : obra.def.puente || obra.roofSlot.ent ? obra.extra.filter((s) => !s.ent) : obra.def.escuela ? [] : [obra.roofSlot];
-  const q = !w ? 'bloque' : obra.def.puente ? 'puente' : obra.roofSlot.ent ? 'antena' : 'techo', c = machines.map((m) => m.crane && m.cargo).find((e) => e && targets(e).length);
+  const w = wallsUp(), t = !w ? free() : obra.def.puente || techado() ? obra.extra.filter((s) => !s.ent) : obra.techos.filter((s) => !s.ent);
+  const q = !w ? 'bloque' : obra.def.puente ? 'puente' : techado() ? 'antena' : 'techo', c = machines.map((m) => m.crane && m.cargo).find((e) => e && targets(e).length);
   let o = null; for (const s of t) { const x = estorbo(s, c || null, q); if (!x) return null; o ||= x; }
   return o;
 }
@@ -216,6 +219,7 @@ function viento(dt) {
 /* ---------- Puente ---------- */
 const agua = new THREE.Mesh(new THREE.PlaneGeometry(10.2, 15.6), new THREE.MeshPhongMaterial({ color: '#3fa9e0', transparent: true, opacity: 0.78, shininess: 90 }));
 agua.rotation.x = -Math.PI / 2; agua.position.y = -0.45; agua.visible = false; scene.add(agua);
+const agua2 = agua.clone(); scene.add(agua2); // la del puente ya terminado, en la ciudad
 function puente(dt) {
   const L = [...obra.extra, ...city.flatMap((c) => c.extra)].filter((s) => s.ent && s.ent.kind === 'puente' && !s.ent.tween);
   if (L.length !== terrain.decks.length) { terrain.decks = L.map((s) => ({ x0: s.x - M.TR.l / 2 - 0.1, x1: s.x + M.TR.l / 2 + 0.1, z0: s.z - 3.2, z1: s.z + 3.2, y: s.y + 0.25 })); for (const e of ents) if (e.mass) e.body.wakeUp(); }
@@ -232,8 +236,8 @@ function breakOff(e, v) {
   const s = e.slot;
   if (!s) return;
   const up = s.id && [...obra.slots, ...city.flatMap((c) => c.slots)].filter((o) => o.ent && o.lv >= s.lv && Math.hypot(o.x - s.x, o.z - s.z) < 11); // ese piso y todo lo de arriba
-  const roofs = [obra.roofSlot, ...obra.extra, ...city.flatMap((c) => [c.roof, ...c.extra])].filter((r) => r && r.ent && r.y >= s.y - 0.1 && Math.abs(r.x - s.x) < 7.5 && Math.abs(r.z - s.z) < 6);
-  for (const k of [s, ...(up || []), ...roofs]) if (k.ent) { const x = k.ent; k.ent = null; x.slot = null; x.tween = null; setDynamic(x);
+  const roofs = [...obra.techos, ...obra.extra, ...city.flatMap((c) => [...c.techos, ...c.extra])].filter((r) => r !== s && r.ent && r.y >= s.y + (s.p ? 0.3 : -0.1) && Math.abs(r.x - s.x) < 7.5 && Math.abs(r.z - s.z) < 6);
+  for (const k of [s, ...(up || []), ...roofs]) if (k.ent) { const x = k.ent; k.ent = null; x.slot = null; x.tween = null; if (x.almena) { x.mesh.remove(x.almena); x.almena = null; } setDynamic(x);
     const f = k === s ? 0.8 : 0.3 + Math.random() * 0.3, c = roofs.length ? roofs[0] : s, ox = x.body.position.x - c.x, oz = x.body.position.z - c.z;
     x.body.velocity.set(v.x * f + ox * 3.4, 1 + Math.random() * 2, v.z * f + oz * 3.4); x.body.angularVelocity.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5); }
   puff(s.x, s.y, s.z, 40, ['#e6cfa8', '#ffffff', '#c4cbd1'], { speed: 6, size: 0.4, spread: 4, g: 4, life: 1 });
@@ -267,15 +271,15 @@ function tierra(a, soloPiso) {
 export function startObra(n) {
   hooks.repararTodo && hooks.repararTodo();
   // Limpia lo que quedó de la misión anterior
-  [...obra.slots, obra.roofSlot, ...obra.extra].forEach((s) => { if (s && s.ent) { sacar(s.ent); s.ent = null; } });
+  [...obra.slots, ...obra.techos, ...obra.extra].forEach((s) => { if (s.ent) { sacar(s.ent); s.ent = null; } });
   obra.items.forEach(sacar); ents.filter((e) => LOOSE.includes(e.kind) && !e.slot).forEach(sacar); ents.filter((e) => e.kind === 'viejo').forEach(sacar);
   G.breakQueue.length = 0; quitarAro(); agua.visible = false;
   const { volcador: vo, excavadora: ex, topadora: to, cemento: ce } = byId;
   Object.assign(vo, { load: 0, rub: 0, asf: false }); Object.assign(ex, { bucketLoad: 0, rub: 0 }); Object.assign(to, { carried: 0, blade: false }); ce.tank = 1.5;
   const d = (obra.def = OBRAS[n]);
-  Object.assign(obra, { n, slots: makeSlots(d), extra: makeExtra(d), items: [], roofSlot: { x: 0, z: 0, y: Y0 + d.ny * BH + 0.6, ent: null }, dirt: 0, level: 0, nivel0: null, siteReady: false, done: false, party: 0, cruce: null, apilando: false,
+  Object.assign(obra, { n, slots: makeSlots(d), extra: makeExtra(d), items: [], techos: makeTechos(d), dirt: 0, level: 0, nivel0: null, siteReady: false, done: false, party: 0, cruce: null, apilando: false,
     despejado: !d.despejar, demolido: !d.demoler, esc: 0, escTot: 0, perdido: 0, empuje: 0, lec: 0, pausa: 0 });
-  slab.visible = false;
+  slab.visible = false; colorI = 0;
   terrain.roughSite(n, d.demoler); abrirCalle(!!d.puente);
   machines.forEach((m) => { sendHome(m); m.alto = m.viaje = 0; });
   for (const e of ents) if (e.mass && terrain.inSite(e.body.position.x, e.body.position.z, 2)) { e.body.position.y += 2.8; e.body.wakeUp(); }
@@ -339,26 +343,26 @@ function aprender(dt) {
 }
 
 const city = [];
-const plot = (k) => ({ x: -36 + 18 * (k - 1), z: -43 }); // un lugar fijo para cada misión
-function toCity(slots, roof, extra, k) {
-  const o = plot(k), old = city.findIndex((c) => c.i === k), up = OBRAS[k].puente ? 1.68 : 0;
-  if (old >= 0) { const c = city.splice(old, 1)[0]; [...c.slots, c.roof, ...c.extra].forEach((s) => s.ent && removeEntity(s.ent)); }
-  for (const s of [...slots, roof, ...extra]) { s.x += o.x; s.z += o.z; s.y += up; const e = s.ent; if (e) { e.tween = null; e.body.position.set(s.x, s.y, s.z); e.body.aabbNeedsUpdate = true; } }
-  if (OBRAS[k].puente) for (const s of extra) if (s.ent) s.ent.mesh.geometry = M.tramo(true).geometry;
-  city.push({ i: k, slots, roof, extra });
+const plot = (k) => ({ x: [0, -40, -24, -6, 9, 39][k], z: -43 }); // un lugar fijo para cada misión; el puente, con espacio para subir y bajar
+function toCity(slots, techos, extra, k) {
+  const o = plot(k), old = city.findIndex((c) => c.i === k);
+  if (old >= 0) { const c = city.splice(old, 1)[0]; [...c.slots, ...c.techos, ...c.extra].forEach((s) => s.ent && removeEntity(s.ent)); }
+  for (const s of [...slots, ...techos, ...extra]) { s.x += o.x; s.z += o.z; const e = s.ent; if (e) { e.tween = null; e.body.position.set(s.x, s.y, s.z); e.body.aabbNeedsUpdate = true; } }
+  if (OBRAS[k].puente) { for (const s of extra) if (s.ent) s.ent.mesh.geometry = M.tramo(true).geometry; terrain.arroyo(o.x, o.z, TOPE); agua2.position.set(o.x, -0.45, o.z); agua2.visible = true; }
+  city.push({ i: k, slots, techos, extra });
 }
 export function jugarObra(k) { // guarda el edificio terminado en la ciudad y empieza la misión k
-  if (obra.done && obra.n > 0) { toCity(obra.slots, obra.roofSlot, obra.extra, obra.n); Object.assign(obra, { slots: [], roofSlot: null, extra: [] }); }
+  if (obra.done && obra.n > 0) { toCity(obra.slots, obra.techos, obra.extra, obra.n); Object.assign(obra, { slots: [], techos: [], extra: [] }); }
   startObra(k);
 }
 export function loadCity() {
   for (const k of progreso.hechas) {
     if (!k) continue; // el aprendizaje no deja edificio
-    const def = OBRAS[k], sl = makeSlots(def), ex = makeExtra(def), r = { x: 0, z: 0, y: Y0 + def.ny * BH + 0.6, ent: null };
+    const def = OBRAS[k], sl = makeSlots(def), ex = makeExtra(def), te = makeTechos(def);
     sl.forEach((s, j) => { const e = makeBlock(0, 50, 0); finishBlock(e, def.puente ? 'pilar' : def.cols[j % def.cols.length], j % 4 === 0 && s.lv === 0); put(e, s, true); });
-    if (def.roof) put(makeRoof(def, 0, 50, 0), r, true);
+    te.forEach((s) => put(makeTecho(s.p, 0, 50, 0), s, true));
     ex.forEach((s) => put(def.puente ? makeTramo(0, 50, 0) : makeAntena(0, 50, 0), s, true));
-    toCity(sl, r, ex, k);
+    toCity(sl, te, ex, k);
   }
 }
 function finish() {
@@ -372,10 +376,11 @@ let slow = 0;
 export function updateMissions(dt, carrying) {
   while (G.breakQueue.length) breakOff(...G.breakQueue.pop());
   viento(dt); puente(dt);
+  for (const e of ents) if (e.correas) e.correas.visible = !!e.carrier;
   if (obra.def.escuela) aprender(dt);
   // Fantasmas verdes: dónde se puede apoyar lo que lleva la grúa
   const c = carrying.find((e) => targets(e).length), t = c ? targets(c) : [];
-  ghosts.forEach((g, i) => { const s = t[i]; g.visible = !!s; if (s) { g.material = estorbo(s, c) ? rojoMat : ghostMat; const q = c.kind, z = q === 'techo' ? [obra.def.nx, 0.5, obra.def.nz] : q === 'puente' ? [M.TR.l / B, 0.22, M.TR.w / B] : q === 'antena' ? [0.4, 2.3, 0.4] : [1, 1, 1]; g.position.set(s.x, s.y + (q === 'antena' ? 1.4 : 0), s.z); g.scale.set(...z); } });
+  ghosts.forEach((g, i) => { const s = t[i]; g.visible = !!s; if (s) { g.material = estorbo(s, c) ? rojoMat : ghostMat; const q = c.kind, z = q === 'techo' ? [s.w / B, 0.5, s.d / B] : q === 'puente' ? [M.TR.l / B, 0.22, M.TR.w / B] : q === 'antena' ? [0.4, 2.3, 0.4] : [1, 1, 1]; g.position.set(s.x, s.y + (q === 'antena' ? 1.4 : 0), s.z); g.scale.set(...z); } });
   rojoMat.opacity = ghostMat.opacity = 0.28 + 0.14 * Math.sin(performance.now() / 180);
   moverSemi(dt);
   if (obra.party > 0) { obra.party -= dt; if (Math.random() < 0.25) { const h = obra.def.ny * BH; puff((Math.random() - 0.5) * 14, h + 5 + Math.random() * 6, (Math.random() - 0.5) * 14, 26, CONFETI, { speed: 7, up: 1, life: 1.6, g: 5, size: 0.28 }); audio.tone(300 + Math.random() * 500, 0.2, 'triangle', 0.1, 0, 90); } }
@@ -403,15 +408,18 @@ export function updateMissions(dt, carrying) {
   // Cuando no queda ninguno vacío a mano se pasa a apilar; los que faltan los trae el semi
   const llenos = loose.filter((e) => e.filled).length;
   if (!llenos) obra.apilando = false; else if (llenos === loose.length && loose.length >= Math.min(VIAJE, need)) obra.apilando = true;
-  if (falta() === 'techo' && !ents.some((e) => e.kind === 'techo' && !e.slot && inReach(e))) { makeRoof(obra.def, 18, terrain.height(18, -23.5) + 4, -23.5).body.wakeUp(); audio.good(); }
 }
 /* Lo que trae el semi */
 const sueltos = () => ents.filter((e) => e.kind === 'bloque' && !e.slot && inReach(e));
 const faltan = () => (obra.done ? 0 : obra.slots.length - placed());
-const falta = () => { const d = obra.def; return d.escuela || obra.done || !wallsUp() ? null : d.puente ? (armado() ? null : 'puente') : !obra.roofSlot.ent ? 'techo' : d.antena && !armado() ? 'antena' : null; };
+const falta = () => { const d = obra.def; return d.escuela || obra.done || !wallsUp() ? null : d.puente ? (armado() ? null : 'puente') : !techado() ? 'techo' : d.antena && !armado() ? 'antena' : null; };
 semi.pedido = () => {
   const n = Math.min(VIAJE, faltan() - sueltos().length); if (n > 0) return { kind: 'bloque', n, crear: makeBlock };
-  const k = falta(); if (k !== 'puente' && k !== 'antena') return null;
+  const k = falta(); if (!k) return null;
+  if (k === 'techo') { // las piezas que no están ni puestas ni sueltas a mano
+    const hay = ents.filter((e) => e.kind === 'techo' && !e.slot && inReach(e)).map((e) => e.k), L = obra.techos.filter((s) => { if (s.ent) return false; const i = hay.indexOf(s.k); if (i >= 0) hay.splice(i, 1); return i < 0; });
+    return L.length ? { kind: L[0].d > B ? 'mitad' : 'techo', n: L.length, crear: (x, y, z, i) => makeTecho(L[i].p, x, y, z) } : null;
+  }
   const m = obra.extra.filter((s) => !s.ent).length - ents.filter((e) => e.kind === k && !e.slot && inReach(e)).length;
   return m > 0 ? { kind: k, n: m, crear: k === 'puente' ? makeTramo : makeAntena } : null;
 };
@@ -436,7 +444,7 @@ export function steps(i = 0) {
     { id: 'llenar', t: 'Llenar bloques con cemento', p: obra.done ? 1 : pct(full / need), u: need },
     { id: 'apilar', t: d.puente ? 'Colocar los pilares' : 'Apilar con la grúa', p: obra.done ? 1 : pct(pl / need), u: need, ...(obra.apilando && !obra.done && r ? { ahora: true } : {}) });
   const x = obra.extra.filter((s) => s.ent).length;
-  if (d.roof) st.push({ id: 'techo', t: 'Poner el techo', p: obra.done || obra.roofSlot.ent ? 1 : 0 });
+  if (d.roof) st.push({ id: 'techo', t: d.almenas ? 'Poner las torres' : 'Poner el techo', p: obra.done ? 1 : obra.techos.filter((s) => s.ent).length / obra.techos.length, u: obra.techos.length });
   if (d.antena) st.push({ id: 'antena', t: 'Colocar la antena', p: obra.done ? 1 : 0 });
   if (d.puente) st.push({ id: 'tramos', t: 'Apoyar los tramos', p: obra.done ? 1 : x / 3, u: 3 }, { id: 'asfalto', t: 'Asfaltar la calle', p: obra.done ? 1 : calle.asf }, { id: 'alisar', t: 'Alisar el asfalto', p: obra.done || calle.lista ? 1 : Math.min(0.99, calle.lis / 0.8) }, { id: 'cruce', t: 'Cruzar con el camión cargado', p: obra.done ? 1 : 0 });
   return st;
@@ -478,9 +486,10 @@ export function hint(cur) {
   if (S.apilar >= 1) {
     if (S.tramos >= 1 && S.alisar < 1) return ayuda(go, on, at);
     if (S.tramos >= 1) return go(vo, vo.load >= 3.9 ? { text: 'Cruzá el puente con el camión cargado', at: { x: vo.body.position.x < 0 ? 9 : -9, y: 5, z: 0 } } : { text: 'Cargá el camión en la planta de asfalto', at: { ...PLANTA, y: 10 } });
-    const k = S.tramos < 1 ? 'puente' : S.techo < 1 ? 'techo' : 'antena', nm = { puente: 'el tramo', techo: 'el techo', antena: 'la antena' }[k], r = ents.find((e) => e.kind === k && !e.slot && !e.viaja && (e.listo || !e.montado));
-    if (!r && !(torre.cargo && torre.cargo.kind === k)) return { text: `Ya viene el camión con ${k === 'puente' ? 'los tramos' : nm}`, at: alSemi() };
-    return go(torre, torre.cargo && torre.cargo.kind === k ? { text: `Soltá ${nm} en el lugar verde`, at: { x: 0, y: obra.def.ny * BH + 6, z: 0 } } : { text: `Hacé clic en ${nm} para agarrar${k === 'antena' ? 'la' : 'lo'}`, at: r ? at(r, 6) : null });
+    const k = S.tramos < 1 ? 'puente' : S.techo < 1 ? 'techo' : 'antena', c = torre.cargo && torre.cargo.kind === k ? torre.cargo : null, r = c || ents.find((e) => e.kind === k && !e.slot && !e.viaja && (e.listo || !e.montado));
+    const nm = (r && r.nom) || { puente: 'el tramo', techo: 'el techo', antena: 'la antena' }[k], todo = k === 'techo' ? (obra.def.almenas ? 'las torres' : 'el techo') : k === 'puente' ? 'los tramos' : nm, s = c && targets(c)[0];
+    if (!r) return { text: `Ya viene el camión con ${todo}`, at: alSemi() };
+    return go(torre, c ? { text: `Soltá ${nm} en el lugar verde`, at: { x: s ? s.x : 0, y: obra.def.ny * BH + 6, z: s ? s.z : 0 } } : { text: `Hacé clic en ${nm} para agarrar${nm.startsWith('la ') ? 'la' : 'lo'}`, at: at(r, 6) });
   }
   const ready = ents.find((e) => e.kind === 'bloque' && e.filled && !e.slot && !e.carrier && Math.hypot(e.body.position.x, e.body.position.z + 17) < 31);
   if (torre.cargo && torre.cargo.filled) return { text: 'Llevalo al lugar verde y hacé clic para soltar', at: { x: 0, y: 12, z: 0 } };
@@ -514,7 +523,7 @@ export function buildScenery() {
   for (let i = 0; i < 6; i++) add('barril', 39 + (i % 3) * 1.4, 33 + (i > 2 ? 1.4 : 0), { ...cube(0.48, 0.7, 0.48), mass: 45 });
   for (let i = 0; i < 3; i++) add('tubo', 4 + i * 2, 27, { ...cube(0.52, 0.55, 2), mass: 900 });
   [[-9.5, 14], [-7, 17], [9.5, 11], [24, 1], [32, 1], [-22, 4], [-22, 16]].forEach(([x, z]) => add('cono', x, z, { ...cube(0.38, 0.5, 0.38), mass: 8 }));
-  const T = [[-48, 0], [-47, 14], [-45, 28], [-38, 38], [-20, 42], [-6, 40], [10, 43], [22, 45], [40, 44], [48, 30], [47, 14], [46, 0], [47, -22], [44, -30], [-49, -14], [-49, -36], [0, 34], [-30, 30], [47, -40]];
+  const T = [[-48, 0], [-47, 14], [-45, 28], [-38, 38], [-20, 42], [-6, 40], [10, 43], [22, 45], [40, 44], [48, 30], [47, 14], [46, 0], [47, -22], [44, -30], [-49, -14], [-49, -36], [0, 34], [-30, 30], [50, -49]];
   T.forEach(([x, z]) => { terrain.lockArea(x, z, 1, 1); plant(arbol(x, z), 17, true); });
   function arbol(x, z) { return add('arbol', x, z, { y: 2.55, shapes: [boxShape(0.35, 1.2, 0.35, [0, -1.35, 0]), { shape: new C.Sphere(1.3), at: [0, 0.4, 0] }], contacts: [...boxCorners(0.6, 0.1, 0.6, -2.45), { p: new C.Vec3(0, 0.6, 0), r: 1.4 }], mass: 800, top: 1.5 }); }
 }

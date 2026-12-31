@@ -201,20 +201,6 @@ export function wallBlock(color, door) {
   }
   return part(l);
 }
-export function roof(kind, w, d) {
-  const l = [box(w + 0.5, 0.35, d + 0.5, '#ffffff', [0, 0.18, 0])];
-  if (kind === 'casa') {
-    const s = new THREE.Shape(); s.moveTo(-w / 2 - 0.5, 0); s.lineTo(w / 2 + 0.5, 0); s.lineTo(0, 2.9);
-    l.push(paint(new THREE.ExtrudeGeometry(s, { depth: d + 0.6, bevelEnabled: false }), '#e8453c', [0, 0.35, -d / 2 - 0.3]), box(0.8, 1.8, 0.8, '#b5563c', [w / 4, 2.2, d / 5]));
-  } else if (kind === 'castillo') {
-    for (const x of [-1, 1]) for (const z of [-1, 1]) l.push(cyl(1, 1, 2.2, '#cfd6dd', [x * (w / 2 - 0.7), 1.4, z * (d / 2 - 0.7)]), cone(1.3, 2, '#7b57d1', [x * (w / 2 - 0.7), 3.5, z * (d / 2 - 0.7)]));
-    for (let i = 0; i < 5; i++) for (const z of [-1, 1]) l.push(box(0.7, 0.8, 0.4, '#cfd6dd', [(i - 2) * 1.35, 0.7, z * d / 2]));
-  } else {
-    l.push(box(w * 0.6, 1.2, d * 0.6, '#cfd6dd', [0, 0.9, 0]), cyl(1.9, 1.9, 0.2, '#3a4048', [0, 1.6, 0], undefined, 24), cyl(1.6, 1.6, 0.05, '#ffd21f', [0, 1.72, 0], undefined, 24));
-    if (kind === 'rascacielos') l.push(cyl(0.95, 0.95, 0.1, '#8d969f', [w / 2 - 0.8, 0.4, d / 2 - 0.8], undefined, 18)); // base de la antena
-  }
-  return part(l);
-}
 
 // Piezas propias de algunas misiones
 export function viejo() { // edificio abandonado
