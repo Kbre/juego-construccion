@@ -10,7 +10,7 @@ import { proxima, usa, TOTAL } from './turnos.js';
 import { piezas, modeloTecho, almena } from './techos.js';
 import { SITE } from './terrain.js';
 import { audio } from './audio.js';
-import { semi, moverSemi, reiniciarSemi, armarCarril, volverAlSemi } from './semi.js';
+import { semi, moverSemi, reiniciarSemi, armarCarril, volverAlSemi, correr } from './semi.js';
 
 const { B, BH } = M;
 export const OBRAS = [
@@ -372,10 +372,21 @@ function finish() {
   progreso.max = Math.max(progreso.max, Math.min(ULTIMA, obra.n + 1)); guardar();
   obra.onDone && setTimeout(obra.onDone, 2500);
 }
+// Un bloque vacío volcado o de cabeza no se puede llenar, y mientras esté ahí el semi no trae otro: a los 2 segundos se endereza solo
+function enderezar(dt) {
+  for (const e of ents) if (e.kind === 'bloque' && !e.filled && !e.slot && !e.montado) {
+    const b = e.body; if (e.carrier || e.tween || b.quaternion.vmult(C.Vec3.UNIT_Y).y > 0.8 || b.velocity.length() > 0.8) { e.volcado = 0; continue; }
+    if ((e.volcado = (e.volcado || 0) + dt) < 2) continue;
+    e.volcado = 0; e.vueltas = (e.vueltas || 0) + 1;
+    if (e.vueltas > 2) { e.vueltas = 0; correr(e); continue; } // ahí no hay caso: a un lugar libre
+    const p = b.position, f = b.quaternion.vmult(C.Vec3.UNIT_X), p1 = new C.Vec3(p.x, p.y + 0.9, p.z);
+    setStatic(e); e.tween = { t: 0, dur: 0.6, p0: p.clone(), p1, q0: b.quaternion.clone(), q1: new C.Quaternion().setFromEuler(0, Math.atan2(-f.z, f.x), 0), done: () => { setDynamic(e); audio.thud(6); puff(p1.x, p1.y - BH / 2, p1.z, 14, '#e6cfa8', { speed: 3, spread: 3 }); } };
+  }
+}
 let slow = 0;
 export function updateMissions(dt, carrying) {
   while (G.breakQueue.length) breakOff(...G.breakQueue.pop());
-  viento(dt); puente(dt);
+  viento(dt); puente(dt); enderezar(dt);
   for (const e of ents) if (e.correas) e.correas.visible = !!e.carrier;
   if (obra.def.escuela) aprender(dt);
   // Fantasmas verdes: dónde se puede apoyar lo que lleva la grúa

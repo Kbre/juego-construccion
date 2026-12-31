@@ -122,7 +122,7 @@ function tapa(x0, x1) {
   }
   return null;
 }
-function correr(e) { // nadie lo saca: lo corremos nosotros, para que la obra no quede trabada
+export function correr(e) { // nadie lo saca: lo corremos nosotros, para que la obra no quede trabada
   if (e.isMachine) return e.player ? null : hooks.aCasa(e);
   if (e.carrier) return;
   const p = e.body.position; puff(p.x, p.y, p.z, 20, '#ffffff', { spread: 2 });
