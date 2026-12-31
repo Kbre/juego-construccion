@@ -1,5 +1,6 @@
 // La obra: tierra, nivelado, cemento, apilado y techo. También la ciudad y los objetos para jugar.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as M from './models.js';
 import { C, terrain, ents, scene, G, addEntity, plant, removeEntity, boxShape, boxCorners, setStatic, setDynamic, uproot, puff, CONFETI } from './world.js';
 import { machines, byId, hooks, release, attachPoint, sendHome, DUMP, MIX, PLANTA, TRUCK_CAP, TABLERO } from './machines.js';
@@ -40,9 +41,12 @@ hooks.avisar = (t) => toastAll(t);
 
 const slab = new THREE.Mesh(new THREE.BoxGeometry(SITE * 2, 0.2, SITE * 2), new THREE.MeshLambertMaterial({ color: '#cdd3d8' }));
 slab.position.y = Y0 - 0.1; slab.receiveShadow = true; scene.add(slab);
-const ghostMat = new THREE.MeshBasicMaterial({ color: '#4cff7a', transparent: true, opacity: 0.35, depthWrite: false });
-const ghosts = Array.from({ length: 6 }, () => { const g = new THREE.Mesh(new THREE.BoxGeometry(B, BH, B), ghostMat); g.visible = false; scene.add(g); return g; });
+const ghostMat = new THREE.MeshBasicMaterial({ color: '#1fe85c', transparent: true, opacity: 0.5, depthWrite: false });
 const rojoMat = ghostMat.clone(); rojoMat.color.set('#ff3b30');
+// Marco macizo en los bordes, para que el lugar se distinga sobre bloques de cualquier color
+const marcoMat = new THREE.MeshBasicMaterial({ color: '#00c23a' }), marcoRojo = new THREE.MeshBasicMaterial({ color: '#d81f14' });
+const marcoGeo = mergeGeometries([-1, 1].flatMap((a) => [-1, 1].flatMap((b) => [[B + 0.2, 0.2, 0.2, 0, a * BH / 2, b * B / 2], [0.2, 0.2, B + 0.2, a * B / 2, b * BH / 2, 0], [0.2, BH, 0.2, a * B / 2, 0, b * B / 2]])).map(([w, h, d, x, y, z]) => new THREE.BoxGeometry(w, h, d).translate(x, y, z)));
+const ghosts = Array.from({ length: 6 }, () => { const g = new THREE.Mesh(new THREE.BoxGeometry(B, BH, B), ghostMat); g.add(new THREE.Mesh(marcoGeo, marcoMat)); g.visible = false; scene.add(g); return g; });
 
 /* ---------- Bloques ---------- */
 let colorI = 0;
@@ -394,8 +398,8 @@ export function updateMissions(dt, carrying) {
   if (obra.def.escuela) aprender(dt);
   // Fantasmas verdes: dónde se puede apoyar lo que lleva la grúa
   const c = carrying.find((e) => targets(e).length), t = c ? targets(c) : [];
-  ghosts.forEach((g, i) => { const s = t[i]; g.visible = !!s; if (s) { g.material = estorbo(s, c) ? rojoMat : ghostMat; const q = c.kind, z = q === 'techo' ? [s.w / B, 0.5, s.d / B] : q === 'puente' ? [M.TR.l / B, 0.22, M.TR.w / B] : q === 'antena' ? [0.4, 2.3, 0.4] : [1, 1, 1]; g.position.set(s.x, s.y + (q === 'antena' ? 1.4 : 0), s.z); g.scale.set(...z); } });
-  rojoMat.opacity = ghostMat.opacity = 0.28 + 0.14 * Math.sin(performance.now() / 180);
+  ghosts.forEach((g, i) => { const s = t[i]; g.visible = !!s; if (s) { const no = estorbo(s, c); g.material = no ? rojoMat : ghostMat; g.children[0].material = no ? marcoRojo : marcoMat; const q = c.kind, z = q === 'techo' ? [s.w / B, 0.5, s.d / B] : q === 'puente' ? [M.TR.l / B, 0.22, M.TR.w / B] : q === 'antena' ? [0.4, 2.3, 0.4] : [1, 1, 1]; g.position.set(s.x, s.y + (q === 'antena' ? 1.4 : 0), s.z); g.scale.set(...z); } });
+  rojoMat.opacity = ghostMat.opacity = 0.5 + 0.18 * Math.sin(performance.now() / 180);
   moverSemi(dt);
   if (obra.party > 0) { obra.party -= dt; if (Math.random() < 0.25) { const h = obra.def.ny * BH; puff((Math.random() - 0.5) * 14, h + 5 + Math.random() * 6, (Math.random() - 0.5) * 14, 26, CONFETI, { speed: 7, up: 1, life: 1.6, g: 5, size: 0.28 }); audio.tone(300 + Math.random() * 500, 0.2, 'triangle', 0.1, 0, 90); } }
   if ((slow -= dt) > 0) return;
