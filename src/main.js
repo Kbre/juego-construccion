@@ -129,7 +129,7 @@ addEventListener('contextmenu', (e) => e.preventDefault());
 const girarCamara = (p, dx, dy) => { p.yaw -= dx * 0.006; p.pitch = clamp(p.pitch + dy * 0.004, 0.12, 1.4); p.manual = 3; };
 const escalarZoom = (p, k) => { p.zoom = clamp(p.zoom * k, 0.6, 1.9); };
 function escucharMouse() {
-cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); mouse.x = e.clientX; mouse.y = e.clientY; if (e.button === 0) { mouse.l = mouse.click = true; if (!delMouse().m?.fixed) delMouse().keysAim = false; } else mouse.r = true; });
+cv.addEventListener('pointerdown', (e) => { if (performance.now() - st.volvio < 400) return; /* segundo clic de un doble clic en el menú */ cv.setPointerCapture(e.pointerId); mouse.x = e.clientX; mouse.y = e.clientY; if (e.button === 0) { mouse.l = mouse.click = true; if (!delMouse().m?.fixed) delMouse().keysAim = false; } else mouse.r = true; });
 cv.addEventListener('pointerup', (e) => { if (e.button === 0) mouse.l = false; else mouse.r = false; });
 cv.addEventListener('pointermove', (e) => {
   const p = delMouse();
@@ -369,7 +369,7 @@ function menuText() {
   ajuste('#mQ', ...(Q.mode === 'auto' ? ['Automáticos', 'verde', 'graficos'] : [['Bajos', 'Medios', 'Altos'][Q.lv], 'amarillo', 'graficos' + Q.lv]));
 }
 $('#mM').onclick = pasarMouse;
-function pause(v) { if (!v) { congelarTodo(); if (TACTIL && st.started) pantallaCompleta(); } // al volver del navegador se había perdido
+function pause(v) { if (!v) { st.volvio = performance.now(); congelarTodo(); if (TACTIL && st.started) pantallaCompleta(); } // al volver del navegador se había perdido
   st.paused = v; clearInput(); $('#menu').classList.toggle('on', v); menuText(); [0, 1].forEach((i) => audio.engine(i, false, 0)); if (!v) { $('#win').classList.remove('on'); $('#mapa').classList.remove('on'); } }
 document.querySelectorAll('#start [data-p]').forEach((b) => { b.onclick = () => { audio.start(); if (TACTIL) pantallaCompleta(); b.blur(); st.elegidos = +b.dataset.p; $('#start').classList.remove('on'); verMapa(); }; });
 /* ---------- Menú de misiones ---------- */

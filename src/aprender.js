@@ -19,17 +19,18 @@ export function lecciones(cx) { // cx: { obra, toast, bloqueLleno, abrirPiso, it
   const lleno = () => ents.find((e) => e.kind === 'bloque' && e.filled && !e.slot); // los de la ciudad no cuentan
   const deCostado = () => { casa(vo); const p = vo.body.position; vo.body.quaternion.setFromEuler(0, Math.atan2(DUMP.x - p.x, DUMP.z - p.z) + DOBLA, 0); vo.body.aabbNeedsUpdate = true; };
   let k = 0, dist = 0, auto = null;
+  // Cada lección empieza con la máquina como nueva, aunque el otro jugador la haya dejado con la pala baja o cargada
   return [
     { m: vo, t: 'Volcador: pasá por 3 aros', ini() { casa(vo); apartar(); vo.load = 0; k = 0; ponerAro(AROS[0]); },
       tick() { if (k < 3 && lejos(vo, AROS[k]) < 3.6) { k++; if (k < 3) cx.toast(`¡Bien! ${k} de 3`); ponerAro(AROS[k]); } }, p: () => k / 3, u: 3,
       h: () => ({ text: 'Manejá hasta el aro rosa', at: k < 3 ? { ...AROS[k], y: 4 } : null }) },
-    { m: ex, t: 'Excavadora: cargá el camión', ini() { cx.tierra(); deCostado(); casa(ex); vo.load = 0; }, p: () => Math.min(1, (vo.load + 0.05) / 4),
+    { m: ex, t: 'Excavadora: cargá el camión', ini() { cx.tierra(); deCostado(); casa(ex); Object.assign(ex, { bucketLoad: 0, rub: 0, phase: 'libre' }); vo.load = 0; }, p: () => Math.min(1, (vo.load + 0.05) / 4),
       tick() { if (lejos(vo, { x: ex.body.position.x, z: ex.body.position.z }) > 22 && !vo.player) deCostado(); },
       h: () => (ex.bucketLoad > 0.1 && lejos(ex, vo.body.position) > 11 ? { text: 'Acercate al camión', at: at(vo) } : ex.bucketLoad > 0.1 ? { text: 'Hacé clic sobre el camión para soltar la tierra', at: at(vo) } : { text: 'Mantené el clic en la montaña para cavar', at: { x: -3.6, y: 5.5, z: 3.4 } }) },
     { m: vo, t: 'Volcador: descargá la tierra', ini() { apartar(); obra.dirt = 0; vo.load = Math.max(4, vo.load); },
       tick() { if (vo.load < 0.05 && vo.bed < 0.05 && obra.dirt < 3.5) { vo.load = 4; cx.toast('Cayó afuera. ¡Te lo cargué de nuevo!'); } }, p: () => Math.min(1, obra.dirt / 3.5),
       h: () => (lejos(vo, DUMP) < 6 ? { text: 'Mantené el clic para volcar la tierra', at: at(vo, 5) } : { text: 'Llevá la tierra al cartel marrón', at: { ...DUMP, y: 4 } }) },
-    { m: to, t: 'Topadora: empujá tierra', ini() { cx.tierra(); casa(to); obra.empuje = 0; }, p: () => Math.min(1, obra.empuje / 10),
+    { m: to, t: 'Topadora: empujá tierra', ini() { cx.tierra(); casa(to); Object.assign(to, { blade: false, carried: 0 }); obra.empuje = 0; }, p: () => Math.min(1, obra.empuje / 10),
       h: () => (to.blade ? { text: 'Avanzá y empujá la tierra naranja', at: { x: 0, y: 5, z: 0 } } : { text: 'Hacé clic para bajar la pala', at: at(to) }) },
     { m: ap, t: 'Aplanadora: alisá el terreno', ini() { cx.tierra(true); casa(ap); dist = 0; }, tick(dt) { if (terrain.inSite(ap.body.position.x, ap.body.position.z, 3)) dist += Math.abs(ap.v) * dt; }, p: () => Math.min(1, dist / 20),
       h: () => ({ text: 'Pasá el rodillo por la obra', at: { x: 0, y: 5, z: 0 } }) },
