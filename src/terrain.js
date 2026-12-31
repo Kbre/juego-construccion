@@ -9,7 +9,7 @@ const MAX_STEP = 0.95; // desnivel máximo entre vértices vecinos (la tierra se
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const GRASS = new THREE.Color('#7cc65a'), GRASS2 = new THREE.Color('#6ab84e'), DIRT = new THREE.Color('#c08a55'),
-  DUG = new THREE.Color('#8f5f38'), CEM = new THREE.Color('#c9ced3'), ASF = new THREE.Color('#2f3338'), HIGH = new THREE.Color('#ff7a2f'),
+  DUG = new THREE.Color('#8f5f38'), CEM = new THREE.Color('#c9ced3'), ASF = new THREE.Color('#2f3338'), ESC = new THREE.Color('#a89f92'), HIGH = new THREE.Color('#ff7a2f'),
   LOW = new THREE.Color('#3f8cff'), OK = new THREE.Color('#58d66b');
 
 export class Terrain {
@@ -20,6 +20,7 @@ export class Terrain {
     this.dug = new Float32Array(n);
     this.cem = new Float32Array(n);
     this.asf = new Float32Array(n); // asfalto derramado
+    this.esc = new Float32Array(n); // escombros volcados
     this.lock = new Uint8Array(n);
     this.pos = new Float32Array(n * 3);
     this.nor = new Float32Array(n * 3);
@@ -115,19 +116,19 @@ export class Terrain {
     for (const [k, q] of w) {
       const c = Math.min((vol * q) / sum / CELL, this.h[k] - minH);
       this.h[k] -= c; got += c * CELL;
-      this.dug[k] = 1; this.cem[k] = 0; this.asf[k] = 0;
+      this.dug[k] = 1; this.cem[k] = 0; this.asf[k] = 0; this.esc[k] = 0;
     }
     this.relax(x, z, r + 2);
     return got;
   }
-  deposit(x, z, r, vol, asf = 0) {
+  deposit(x, z, r, vol, asf = 0, esc = 0) {
     let sum = 0;
     const w = [];
     this.each(x, z, r, (k, vx, vz) => {
       const q = 1 - ((vx - x) ** 2 + (vz - z) ** 2) / (r * r);
       if (q > 0) { w.push([k, q]); sum += q; }
     });
-    for (const [k, q] of w) { this.h[k] += (vol * q) / sum / CELL; this.dug[k] = 1; this.cem[k] = 0; this.asf[k] = asf; }
+    for (const [k, q] of w) { this.h[k] += (vol * q) / sum / CELL; this.dug[k] = 1; this.cem[k] = 0; this.asf[k] = asf; this.esc[k] = esc; }
     this.relax(x, z, r + 2);
   }
   splat(x, z, r) { this.each(x, z, r, (k, vx, vz) => { if (Math.hypot(vx - x, vz - z) < r) this.cem[k] = Math.min(1, this.cem[k] + 0.25); }); }
@@ -135,6 +136,7 @@ export class Terrain {
     const s = Math.sin(yaw), c = Math.cos(yaw);
     this.each(x, z, hx + hz, (k, vx, vz) => { const a = vx - x, b = vz - z; if (Math.abs(a * c - b * s) < hx && Math.abs(a * s + b * c) < hz) this.asf[k] = 1; });
   }
+  limpiarEscombros() { this.esc.fill(0); this.dirtyAll(); }
   limpiarAsfalto() { this.asf.fill(0); for (const k of this.fijo || []) this.asf[k] = 1; this.dirtyAll(); }
   aplanar(x, z, hx, hz, fijo) { // piso parejo para un edificio; fijo: no se puede cavar
     this.lockArea(x, z, hx, hz, fijo ? 1 : 0);
@@ -243,7 +245,7 @@ export class Terrain {
       this.pos[o] = x; this.pos[o + 1] = h[k]; this.pos[o + 2] = z;
       const nx = h[i > 0 ? k - 1 : k] - h[i < N ? k + 1 : k], nz = h[j > 0 ? k - W : k] - h[j < N ? k + W : k], l = Math.hypot(nx, 2 * S, nz);
       this.nor[o] = nx / l; this.nor[o + 1] = (2 * S) / l; this.nor[o + 2] = nz / l;
-      c.copy(((i >> 2) + (j >> 2)) & 1 ? GRASS : GRASS2).lerp(DIRT, this.dirt[k]).lerp(DUG, this.dug[k] * 0.75).lerp(CEM, this.cem[k]).lerp(ASF, this.asf[k]);
+      c.copy(((i >> 2) + (j >> 2)) & 1 ? GRASS : GRASS2).lerp(DIRT, this.dirt[k]).lerp(DUG, this.dug[k] * 0.75).lerp(ESC, this.esc[k] * 0.85).lerp(CEM, this.cem[k]).lerp(ASF, this.asf[k]);
       if (this.showLevel && this.inSite(x, z)) {
         const v = h[k];
         if (Math.abs(v) < TOL) c.lerp(OK, 0.45); else c.lerp(v > 0 ? HIGH : LOW, clamp(0.3 + Math.abs(v) * 0.3, 0, 0.75));

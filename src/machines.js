@@ -665,7 +665,7 @@ function dumpBed(m, inp, dt, say) {
   } else if (m.bed > 0.4 && m.load > 0) {
     const v = Math.min(m.load, 4.5 * dt), q = ahead(m, -5), r0 = (m.rub || 0) * (v / m.load); m.rub = (m.rub || 0) - r0; m.spillR = (m.spillR || 0) + r0; m.load = m.load - v < 0.02 ? 0 : m.load - v;
     m.spill = (m.spill || 0) + v;
-    if (m.spill > 0.25 || !m.load) { terrain.deposit(q.x, q.z, 2.4, m.spill, m.asf ? 1 : 0); !m.asf && hooks.dirtAt && hooks.dirtAt(q.x, q.z, m.spill, m.spillR); m.spill = m.spillR = 0; audio.hiss(0.2, 600, 0.25); }
+    if (m.spill > 0.25 || !m.load) { const tierra = m.spill - (m.spillR || 0); if (tierra > 0.01) terrain.deposit(q.x, q.z, 2.4, tierra, m.asf ? 1 : 0); !m.asf && hooks.dirtAt && hooks.dirtAt(q.x, q.z, m.spill, m.spillR); m.spill = m.spillR = 0; audio.hiss(0.2, 600, 0.25); }
     const r = ahead(m, -3.6); puff(r.x, r.y + 0.5, r.z, 1, m.asf ? ASFALTO : Math.random() * m.load < (m.rub || 0) ? CASCOTE : '#8f5f38', { size: 0.35, spread: 2 });
   }
 }

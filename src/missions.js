@@ -184,8 +184,15 @@ hooks.released = (e, m) => {
   else if (e.kind === 'bloque' && !obra.siteReady) avisarA(m, 'Primero hay que nivelar el terreno');
 };
 hooks.cuidar = (e) => { e.gentle = targets(e).length > 0; }; // lo que se está por apilar no rompe el edificio si lo choca
+// Los pedazos que quedan sobre el montón del cartel marrón: de adorno, no chocan
+const monton = new THREE.InstancedMesh(M.escombro().geometry, M.mat, 16), enMonton = [], mo = new THREE.Object3D();
+monton.castShadow = monton.receiveShadow = true; monton.frustumCulled = false; scene.add(monton);
+const posarMonton = () => { enMonton.forEach(([x, z, g], i) => { mo.position.set(x, terrain.height(x, z) + 0.2, z); mo.rotation.set(g * 0.3, g, g * 0.2); mo.updateMatrix(); monton.setMatrixAt(i, mo.matrix); }); monton.count = enMonton.length; monton.instanceMatrix.needsUpdate = true; };
+const amontonar = (x, z, r = 1.7) => { if (enMonton.length >= 16) enMonton.shift(); const a = Math.random() * 6.28, d = r * Math.sqrt(Math.random()); enMonton.push([x + Math.cos(a) * d, z + Math.sin(a) * d, Math.random() * 6.28]); posarMonton(); };
+{ const antes = terrain.onChange; terrain.onChange = (x, z, r) => { antes(x, z, r); if (enMonton.some(([a, b]) => Math.hypot(a - x, b - z) < r + 2)) posarMonton(); }; }
+posarMonton();
 hooks.dirtAt = (x, z, v, rub = 0) => {
-  if (Math.hypot(x - DUMP.x, z - DUMP.z) < DUMP.r + 1.5) { obra.dirt += v - rub; obra.esc += rub; }
+  if (Math.hypot(x - DUMP.x, z - DUMP.z) < DUMP.r + 1.5) { obra.dirt += v - rub; obra.esc += rub; if (rub > 0.01) terrain.deposit(x, z, 2.4, rub, 0, 1); for (obra.monton += rub; obra.monton >= 0.95; obra.monton--) amontonar(x, z); }
   else for (obra.perdido = (obra.perdido || 0) + rub; obra.perdido >= 0.95; obra.perdido--) hooks.rubble(x, terrain.height(x, z) + 1.5, z, 1);
 };
 hooks.pushed = (v) => { obra.empuje = (obra.empuje || 0) + v; };
@@ -278,12 +285,13 @@ export function startObra(n) {
   // Limpia lo que quedó de la misión anterior
   [...obra.slots, ...obra.techos, ...obra.extra].forEach((s) => { if (s.ent) { sacar(s.ent); s.ent = null; } });
   obra.items.forEach(sacar); ents.filter((e) => LOOSE.includes(e.kind) && !e.slot).forEach(sacar); ents.filter((e) => e.kind === 'viejo').forEach(sacar);
+  enMonton.length = 0; posarMonton(); terrain.limpiarEscombros();
   G.breakQueue.length = 0; quitarAro(); agua.visible = false;
   const { volcador: vo, excavadora: ex, topadora: to, cemento: ce } = byId;
   Object.assign(vo, { load: 0, rub: 0, asf: false }); Object.assign(ex, { bucketLoad: 0, rub: 0 }); Object.assign(to, { carried: 0, blade: false }); ce.tank = 1.5;
   const d = (obra.def = OBRAS[n]);
   Object.assign(obra, { n, slots: makeSlots(d), extra: makeExtra(d), items: [], techos: makeTechos(d), dirt: 0, level: 0, nivel0: null, siteReady: false, done: false, party: 0, cruce: null, apilando: false,
-    despejado: !d.despejar, demolido: !d.demoler, esc: 0, escTot: 0, perdido: 0, empuje: 0, lec: 0, pausa: 0 });
+    despejado: !d.despejar, demolido: !d.demoler, esc: 0, escTot: 0, perdido: 0, monton: 0, empuje: 0, lec: 0, pausa: 0 });
   slab.visible = false; colorI = 0;
   terrain.roughSite(n, d.demoler); abrirCalle(!!d.puente);
   machines.forEach((m) => { sendHome(m); m.alto = m.viaje = 0; });
@@ -409,7 +417,7 @@ export function updateMissions(dt, carrying) {
     if (!quedan().length) { obra.despejado = true; audio.good(); toastAll('¡Terreno despejado!'); }
   }
   if (!obra.demolido) {
-    for (const e of ents.filter((q) => q.kind === 'escombro' && !q.carrier && Math.hypot(q.body.position.x - DUMP.x, q.body.position.z - DUMP.z) < DUMP.r)) { const p = e.body.position; puff(p.x, p.y, p.z, 14, '#a89f92', { speed: 3, size: 0.3 }); removeEntity(e); obra.esc++; }
+    for (const e of ents.filter((q) => q.kind === 'escombro' && !q.carrier && Math.hypot(q.body.position.x - DUMP.x, q.body.position.z - DUMP.z) < DUMP.r)) { const p = e.body.position; puff(p.x, p.y, p.z, 14, '#a89f92', { speed: 3, size: 0.3 }); removeEntity(e); obra.esc++; amontonar(p.x, p.z, 0); }
     const sueltos = ents.filter((q) => q.kind === 'escombro').length, rub = (byId.excavadora.rub || 0) + (byId.volcador.rub || 0) + (byId.volcador.spillR || 0) + obra.perdido;
     if (!ents.some((q) => q.kind === 'viejo') && (obra.esc > obra.escTot - 0.1 || (!sueltos && rub < 0.1))) { obra.demolido = true; audio.good(); toastAll('¡Terreno limpio!'); }
   }
