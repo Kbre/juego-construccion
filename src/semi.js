@@ -68,9 +68,10 @@ export function armarCarril() {
   const l = []; for (let x = 12; x < TX - 1; x += 3) for (const q of [-1, 1]) l.push(b0(1.4, 0.03, 0.14, '#ffffff', [x, -HON + 0.03, TZ + q * 2.05])); scene.add(part(l));
   const fija = (x, y, z, hx, hy, hz) => { const b = new C.Body({ type: C.Body.STATIC, mass: 0 }); b.addShape(new C.Box(new C.Vec3(hx, hy, hz))); b.position.set(x, y, z); world.addBody(b); return b; };
   const L = TX - X0;
-  for (const q of [-1, 1]) { const m = baranda(L); m.position.set(X0, 0, TZ + q * BORDE); scene.add(m); barandas.push(fija(X0 + L / 2, 0.7, TZ + q * BORDE, L / 2 + 0.1, 0.9, 0.16)); }
-  { const m = baranda(2 * BORDE); m.position.set(X0, 0, TZ + BORDE); m.rotation.y = Math.PI / 2; scene.add(m); barandas.push(fija(X0, 0.7, TZ, 0.16, 0.9, BORDE)); }
-  fija(TX + 0.7, 3.5, TZ, 0.6, 4.5, 7); luz(false);
+  for (const q of [-1, 1]) { const m = baranda(L); m.position.set(X0, 0, TZ + q * BORDE); scene.add(m); barandas.push(fija(X0 + L / 2, 0.45, TZ + q * BORDE, L / 2 + 0.1, 0.65, 0.16)); }
+  { const m = baranda(2 * BORDE); m.position.set(X0, 0, TZ + BORDE); m.rotation.y = Math.PI / 2; scene.add(m); barandas.push(fija(X0, 0.45, TZ, 0.16, 0.65, BORDE)); }
+  for (const [y0, y1, a] of [[-1, 5.5, 7], [5.5, 7.6, 5], [7.6, 8.8, 2.4]]) fija(TX + 0.6, (y0 + y1) / 2, TZ, 0.6, (y1 - y0) / 2, a); // el frente, siguiendo el arco
+  fija(TX - 2.2, 1.2, TZ + 4.6, 0.14, 1.8, 0.14); fija(TX - 2.2, 3.6, TZ + 4.6, 0.25, 0.85, 0.4); luz(false); // el semáforo
 }
 function luz(verde) { luces[0].color.set(verde ? '#5a2320' : '#ff4438'); luces[1].color.set(verde ? '#3dff7a' : '#2c5a3a'); }
 
@@ -79,7 +80,7 @@ const mdl = modelo(), corte = new THREE.Plane(new THREE.Vector3(-1, 0, 0), TX + 
 { const nuevos = new Map(); mdl.root.traverse((o) => { if (!o.isMesh) return; if (!nuevos.has(o.material)) { const m = o.material.clone(); m.clippingPlanes = [corte]; m.clipShadows = true; nuevos.set(o.material, m); } o.material = nuevos.get(o.material); }); }
 mdl.root.rotation.y = Math.PI / 2; scene.add(mdl.root);
 const cuerpo = new C.Body({ type: C.Body.KINEMATIC, mass: 0 }); cuerpo.allowSleep = false;
-for (const [hx, hy, hz, y, z] of [[1.65, 0.22, 7.95, 0.33, -12], [1.25, 0.62, 2.4, 0.9, -1.9], [1.25, 1.35, 1.9, 1.6, 1.9], [1.45, 0.55, 1.8, 0.65, -21.5]]) cuerpo.addShape(new C.Box(new C.Vec3(hx, hy, hz)), new C.Vec3(0, y, z));
+for (const [hx, hy, hz, y, z] of [[1.65, 0.22, 7.95, 0.33, -12], [1.25, 0.62, 2.4, 0.9, -1.9], [1.4, 1.42, 1.35, 1.7, 1.85], [1.3, 0.65, 0.35, 1.0, 3.5], [1.45, 0.55, 1.8, 0.65, -21.5]]) cuerpo.addShape(new C.Box(new C.Vec3(hx, hy, hz)), new C.Vec3(0, y, z));
 cuerpo.quaternion.setFromEuler(0, Math.PI / 2, 0); world.addBody(cuerpo);
 export const semi = { fase: 'afuera', x: LEJOS, v: 0, espera: 1.5, carga: [], traba: null, trabaT: 0, pedido: () => null, avisar: () => {} };
 const q0 = new C.Quaternion(), qT = new C.Quaternion().setFromEuler(0, Math.PI / 2, 0), qA = new C.Quaternion().setFromEuler(0, 0, -Math.PI / 2);

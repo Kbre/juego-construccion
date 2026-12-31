@@ -390,7 +390,7 @@ let slow = 0;
 export function updateMissions(dt, carrying) {
   while (G.breakQueue.length) breakOff(...G.breakQueue.pop());
   viento(dt); puente(dt); volcados(dt);
-  for (const e of ents) { if (e.correas) e.correas.visible = !!e.carrier; if (e.bandera) e.bandera.visible = !e.carrier; }
+  for (const e of ents) { if (e.correas) e.correas.visible = !e.slot; if (e.bandera) e.bandera.visible = !e.carrier; }
   if (obra.def.escuela) aprender(dt);
   // Fantasmas verdes: dónde se puede apoyar lo que lleva la grúa
   const c = carrying.find((e) => targets(e).length), t = c ? targets(c) : [];
