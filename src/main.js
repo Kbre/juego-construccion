@@ -55,7 +55,7 @@ class Player {
     this.yaw = m.fixed ? 2.5 : heading(m.body); this.pitch = m.cam[1]; this.manual = 0; this.snap = true;
     this.off = m.fixed ? { x: 12, z: 8 } : { x: 0, z: 0 };
     if (!m.fixed) { const h = heading(m.body), d = m.id === 'cemento' ? -7 : 7; this.off = { x: Math.sin(h) * d, z: Math.cos(h) * d }; }
-    this.reversa = this.vuelta = 0;
+    this.reversa = this.vuelta = 0; this.venia = true;
     this.quieto = true; this.mov = 0; this.pausa = 0; // el brazo no se mueve hasta que se apunte de nuevo
     this.toque = null; this.infoKey = ''; drawBar();
   }
@@ -129,14 +129,15 @@ addEventListener('contextmenu', (e) => e.preventDefault());
 const girarCamara = (p, dx, dy) => { p.yaw -= dx * 0.006; p.pitch = clamp(p.pitch + dy * 0.004, 0.12, 1.4); p.manual = 3; };
 const escalarZoom = (p, k) => { p.zoom = clamp(p.zoom * k, 0.6, 1.9); };
 function escucharMouse() {
-cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); mouse.x = e.clientX; mouse.y = e.clientY; if (e.button === 0) { mouse.l = mouse.click = true; delMouse().keysAim = false; } else mouse.r = true; });
+cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); mouse.x = e.clientX; mouse.y = e.clientY; if (e.button === 0) { mouse.l = mouse.click = true; if (!delMouse().m?.fixed) delMouse().keysAim = false; } else mouse.r = true; });
 cv.addEventListener('pointerup', (e) => { if (e.button === 0) mouse.l = false; else mouse.r = false; });
 cv.addEventListener('pointermove', (e) => {
   const p = delMouse();
   if (mouse.r) { girarCamara(p, e.clientX - mouse.x, e.clientY - mouse.y); congelar(p); }
   else {
     const d = Math.abs(e.clientX - mouse.x) + Math.abs(e.clientY - mouse.y);
-    if (d > 2) p.keysAim = false;
+    // Apuntando la grúa torre con las teclas, un roce del mouse no le cambia el lugar
+    if (d > 2 && (!p.m?.fixed || (p.roce = (p.roce || 0) + d) > 40)) p.keysAim = false;
     if (!(p.pausa > 0) && (p.mov += d) > 12) p.quieto = false;
   }
   mouse.x = e.clientX; mouse.y = e.clientY;
@@ -161,9 +162,21 @@ function apuntarConTeclas(p, dt) {
   const x = ax('KeyJ', 'KeyL'), z = ax('KeyI', 'KeyK');
   if (!x && !z) return;
   p.quieto = false; if (!p.keysAim) aPuntoDeTeclas(p);
-  const s = Math.sin(p.yaw), c = Math.cos(p.yaw), v = (p.m.crane ? 13 : 9) * dt;
+  moverPunto(p, x, z, (p.m.crane ? 13 : 9) * dt);
+}
+function moverPunto(p, x, z, v) {
+  const s = Math.sin(p.yaw), c = Math.cos(p.yaw);
   p.off.x += (z * s + x * c) * v; p.off.z += (z * c - x * s) * v;
   const l = Math.hypot(p.off.x, p.off.z), max = (p.m.maxR || 10) + 1; if (l > max) { p.off.x *= max / l; p.off.z *= max / l; }
+}
+// La grúa torre no se desplaza: las teclas de manejar mueven el lugar adonde apunta, desde donde está el gancho
+function apuntarTorre(p, dt) {
+  const { t, s, turbo } = p.inp, m = p.m;
+  if (!t && !s) { p.venia = false; return; }
+  if (!m.fixed || m.fallen || p.venia) return; // venia: la tecla quedó apretada de la máquina anterior
+  if (!p.keysAim || p.quieto) { p.keysAim = true; p.off = { x: m.hook.x - m.body.position.x, z: m.hook.z - m.body.position.z }; }
+  p.quieto = false; p.roce = 0; p.toque = null;
+  moverPunto(p, s, t, (turbo ? 13 : 8) * dt);
 }
 function rueda(p, dt) {
   if (mouse.wheel) { if (p.m.crane || p.m.id === 'excavadora') p.wl = clamp((p.wl || 0) + mouse.wheel * 0.09, -0.4, 0.4); else escalarZoom(p, 1 - mouse.wheel * 0.08); }
@@ -185,7 +198,7 @@ function readInput(dt) {
   conTeclas.inp.lift = clamp(conTeclas.inp.lift + ax('KeyU', 'KeyO'), -1, 1);
   for (const p of active()) { p.inp.hold = (p === raton && mouse.l) || (p === conTeclas && down.has('KeyP')); p.inp.click = (p === raton && mouse.click) || (p === conTeclas && hits('KeyP')); }
   rueda(raton, dt);
-  apuntarConTeclas(conTeclas, dt);
+  apuntarConTeclas(conTeclas, dt); for (const p of active()) apuntarTorre(p, dt);
   for (const p of active()) if (p.inp.click) p.quieto = false;
   const cy = ax('KeyQ', 'KeyE'); if (cy) { a.yaw += cy * 1.9 * dt; a.manual = 3; congelarPorCamara(a); }
   if (hits('KeyC')) { congelarPorCamara(a); a.zoom = a.zoom < 0.9 ? 1 : a.zoom < 1.2 ? 1.5 : 0.65; }
@@ -243,7 +256,7 @@ function updateAim(p) {
   castAim(O, dir, skip, p.aim);
   // El lugar queda fijo aunque se levante lo que había ahí; solo se actualiza qué objeto hay
   if (p.toque) { p.aim.x = p.toque.x; p.aim.z = p.toque.z; }
-  else if (TACTIL) p.toque = { desde: O.clone(), hacia: dir.clone(), x: p.aim.x, z: p.aim.z };
+  else if (TACTIL && !p.keysAim) p.toque = { desde: O.clone(), hacia: dir.clone(), x: p.aim.x, z: p.aim.z };
   p.ring.visible = m.id !== 'topadora' && m.id !== 'volcador' && m.id !== 'aplanadora' && m.id !== 'asfaltadora';
   const e = p.aim.ent, t = m.id === 'cemento' ? m.target : m.crane && !m.cargo && e && !e.fixed && !e.slot && e.body.type === C.Body.DYNAMIC ? e : null;
   // Aro verde y grande: desde acá la herramienta funciona sobre ese objeto
@@ -280,24 +293,25 @@ function drawBar() {
 }
 const HTMLK = (k) => `<kbd>${k}</kbd>`;
 let uiT = 0;
-// El tablero de la misión. De a dos va al medio de la pantalla: el texto centrado y, de cada lado, el número y la barra de cada jugador
+// El tablero de la misión: barra grande en la tarea del momento y finita en las otras que ya tienen algo hecho.
+// De a dos va al medio de la pantalla: el texto centrado y, de cada lado, la barra y la tilde de cada jugador
 function lista(titulo, ...SS) {
-  const el = $('#mis'), ol = el.querySelector('ol'), par = SS.length > 1, k = SS.length + '-' + SS[0].length;
+  const el = $('#mis'), ol = el.querySelector('ol'), par = SS.length > 1, k = SS.length + '-' + SS[0].length, B = '<div class="b"><i></i></div>';
   const cur = SS.map((S) => (S.some((s) => 'ahora' in s) ? S.findIndex((s) => s.ahora && s.p < 1) : S.findIndex((s) => s.p < 1)));
   el.querySelector('h2').textContent = titulo;
   if (ol.dataset.k !== k) {
     ol.dataset.k = k;
-    ol.innerHTML = SS[0].map(() => (par ? '<li><div class="r"><em></em><span></span><em></em></div><div class="bs"><div class="b"><i></i></div><div class="b"><i></i></div></div></li>' : '<li><div class="r"><span></span><em></em></div><div class="b"><i></i></div></li>')).join('');
+    ol.innerHTML = SS[0].map(() => `<li>${par ? '<div class="r"><em></em><span></span><em></em></div>' : '<span></span>'}<div class="bs">${B.repeat(SS.length)}</div></li>`).join('');
   }
   SS[0].forEach((s, i) => {
-    const li = ol.children[i], n = li.querySelectorAll('em'), b = li.querySelectorAll('.b'), ok = SS.every((S) => S[i].p >= 1);
-    li.className = ok ? 'ok' : cur.includes(i) ? 'now' : '';
-    li.querySelector('span').textContent = (ok && !par ? '✓ ' : '') + s.t;
+    const li = ol.children[i], n = li.querySelectorAll('em'), b = li.querySelectorAll('.b'), ok = SS.every((S) => S[i].p >= 1); let hay = false;
     SS.forEach((S, j) => {
-      const { p, n: t } = S[i];
-      n[j].textContent = p >= 1 ? (par ? '✓' : '') : t; n[j].className = p >= 1 ? 'si' : '';
-      b[j].classList.toggle('no', cur[j] !== i); b[j].firstChild.style.width = p * 100 + '%';
+      const { p, u } = S[i], c = cur[j] === i ? 'b' : p < 1 && p > 0.03 ? 'b fina' : 'b no';
+      if (par) n[j].textContent = p >= 1 ? '✓' : '';
+      hay ||= c !== 'b no'; b[j].className = c + (u > 1 ? ' u' : ''); b[j].style.setProperty('--u', u || 1); b[j].firstChild.style.width = p * 100 + '%';
     });
+    li.className = (ok ? 'ok' : cur.includes(i) ? 'now' : '') + (hay ? '' : ' sin');
+    li.querySelector('span').textContent = (ok && !par ? '✓ ' : '') + s.t;
   });
 }
 // Las ayudas hablan de clics y teclas: en el celular se usan los botones. De a dos, el que no tiene el mouse usa P y el jugador 2 cambia con M
@@ -330,7 +344,7 @@ function updateUI(dt) {
       p.infoKey = key;
       if (!p2) document.body.classList.toggle('alza', !!m.crane || m.id === 'excavadora');
       const hp = m.help.map((t) => (soloTeclas ? t.replace('Mantené clic', 'Mantené P').replace('Clic', 'P').replace('Rueda', p2 ? 'Re Pág y Av Pág' : 'R y F') : t));
-      p.info.innerHTML = `<h3>${m.name}</h3>${g ? '<div class="gt"></div><div class="g"><i></i></div>' : ''}<div class="gt">Estado</div><div class="g es"><i></i></div><div class="ay">${hp.join('<br>')}<br>${soloTeclas && (m.crane || m.limbs || m.id === 'cemento') ? HTMLK('I J K L') + ' apuntar<br>' : ''}${m.fixed ? '' : p2 ? HTMLK('Flechas') + ' manejar' : HTMLK('WASD') + ' manejar'}</div>`;
+      p.info.innerHTML = `<h3>${m.name}</h3>${g ? '<div class="gt"></div><div class="g"><i></i></div>' : ''}<div class="gt">Estado</div><div class="g es"><i></i></div><div class="ay">${hp.join('<br>')}<br>${soloTeclas && !m.fixed && (m.crane || m.limbs || m.id === 'cemento') ? HTMLK('I J K L') + ' apuntar<br>' : ''}${HTMLK(p2 ? 'Flechas' : 'WASD')} ${m.fixed ? 'mover el gancho' : 'manejar'}</div>`;
     }
     { const v = clamp(estado(m), 0, 1), q = p.info.querySelector('.es i'); q.style.width = v * 100 + '%'; q.style.background = color(v); }
     if (g) { p.info.querySelector('.gt').textContent = g[0]; p.info.querySelector('.g i').style.width = clamp(g[1], 0, 1) * 100 + '%'; }

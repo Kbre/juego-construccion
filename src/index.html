@@ -12,10 +12,10 @@ button:focus-visible{outline:4px solid #2f9be8;outline-offset:2px}
 #mis{position:fixed;left:14px;top:14px;width:268px;padding:12px 14px}
 #mis h2{font-size:19px;font-weight:900;margin-bottom:8px}
 #mis ol{list-style:none;padding:0;display:grid;gap:7px}
-#mis li{font-size:14px;font-weight:700;opacity:.6}#mis li.now{opacity:1}#mis li.ok{opacity:1;color:#1d8a47}
-#mis .r{display:flex;justify-content:space-between;gap:8px}
-#mis .b{height:8px;border-radius:9px;background:#e3e7ea;margin-top:3px;overflow:hidden}#mis .b i{display:block;height:100%;background:var(--y);width:0}
-#mis li.ok .b i{background:#35b56a}#mis li:not(.now) .b{display:none}#mis em{font-style:normal}
+#mis li{font-size:14px;font-weight:700}#mis span{opacity:.6}#mis :is(.now,.ok) span{opacity:1}#mis .ok,#mis em{color:#1d8a47;font-style:normal}
+#mis .b{position:relative;height:8px;border-radius:9px;background:#e3e7ea;margin-top:3px;overflow:hidden}#mis .b i{display:block;height:100%;background:var(--y);width:0}
+#mis .fina{height:4px}#mis .no{visibility:hidden}#mis .sin .bs{display:none}
+#mis .u::after{content:"";position:absolute;inset:0 -2px 0 0;background:repeating-linear-gradient(90deg,transparent 0 calc(100%/var(--u) - 2px),var(--w) 0 calc(100%/var(--u)))}
 #next{display:none;width:100%;margin-top:10px;padding:10px;border-radius:10px;background:#35b56a;color:#fff;font-weight:900;font-size:16px}
 #menuB{position:fixed;right:14px;top:14px;padding:10px 16px;font-weight:900;font-size:15px;z-index:3}
 #bar{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);display:flex;gap:6px;padding:7px}
@@ -36,9 +36,9 @@ button:focus-visible{outline:4px solid #2f9be8;outline-offset:2px}
 .p2 .info{border-color:var(--p2)}.info h3{font-size:18px;font-weight:900}
 .g{height:14px;border-radius:9px;background:#e3e7ea;overflow:hidden;margin:6px 0}.g i{display:block;height:100%;background:#8f5f38}
 kbd{font:inherit;font-weight:900;background:#e3e7ea;border-radius:5px;padding:0 6px}
-.split #mis{left:50%;transform:translateX(-50%);width:276px;padding:10px 12px;z-index:1}.split #mis h2{text-align:center;font-size:17px;margin-bottom:5px}.split #mis ol{gap:4px}.split #mis li{font-size:13px;opacity:1}.split #mis li:not(.now,.ok) :is(span,em:not(.si)){opacity:.6}
-.split #mis .r{display:grid;grid-template-columns:30px 1fr 30px;gap:2px;text-align:center;white-space:nowrap}.split #mis em:first-child{text-align:left}.split #mis em:last-child{text-align:right}.split #mis em.si{color:#1d8a47}
-.split #mis .bs{display:grid;grid-template-columns:1fr 1fr;gap:4px}.split #mis .b.no{visibility:hidden}.split #mis .b:last-child i{background:var(--p2);margin-left:auto}
+.split #mis{left:50%;transform:translateX(-50%);width:244px;padding:10px 12px;z-index:1}.split #mis h2{text-align:center;font-size:17px;margin-bottom:5px}.split #mis ol{gap:4px}.split #mis li{font-size:13px}
+.split #mis .r{display:grid;grid-template-columns:16px 1fr 16px;gap:2px;text-align:center;white-space:nowrap}.split #mis em:first-child{text-align:left}.split #mis em:last-child{text-align:right}
+.split #mis .bs{display:grid;grid-template-columns:1fr 1fr;gap:4px}.split #mis .sin .bs{display:none}.split #mis .b:last-child i{background:var(--p2);margin-left:auto}
 .split .hint{top:auto;bottom:96px;font-size:15px;max-width:calc(100% - 262px)}.split .p1 .hint{left:calc(50% + 114px)}.split .p2 .hint{left:calc(50% - 114px)}
 .split .info{bottom:14px;width:216px;font-size:13px}.split .p1 .info{left:14px;right:auto}.split :is(.hint,.toast){width:max-content}.split .toast{top:44%;max-width:min(440px,calc(100% - 30px))}
 .split #bar button{width:64px;height:58px}

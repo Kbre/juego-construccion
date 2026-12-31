@@ -37,6 +37,8 @@ Lo que se termina queda en la ciudad.
 | Cámara | Q E, C (zoom) | Clic derecho |
 | Mirar el objetivo | V | coma |
 
+La grúa torre no se desplaza: con ella, las teclas de manejar (WASD o flechas) mueven el gancho.
+
 El mouse es del que se sienta a la derecha, para que no se crucen las manos. En el menú (Ajustes, Mouse) se le puede pasar al otro: el que se queda sin mouse apunta con I J K L y P. Jugando de a uno funcionan las dos columnas.
 
 **En el celular o la tablet** (un jugador, con la pantalla acostada): se maneja con la palanca, se apunta tocando la obra y se usa la máquina con el botón USAR. Con dos dedos sobre la obra se mueve la cámara: arrastrar la gira, separarlos o juntarlos acerca o aleja. Los demás botones son turbo, subir y bajar, girar la cámara, zoom, bocina, salto y reparar.

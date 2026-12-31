@@ -270,7 +270,7 @@ export function startObra(n) {
   const { volcador: vo, excavadora: ex, topadora: to, cemento: ce } = byId;
   Object.assign(vo, { load: 0, rub: 0, asf: false }); Object.assign(ex, { bucketLoad: 0, rub: 0 }); Object.assign(to, { carried: 0, blade: false }); ce.tank = 1.5;
   const d = (obra.def = OBRAS[n]);
-  Object.assign(obra, { n, slots: makeSlots(d), extra: makeExtra(d), items: [], roofSlot: { x: 0, z: 0, y: Y0 + d.ny * BH + 0.6, ent: null }, dirt: 0, level: 0, siteReady: false, done: false, party: 0, cruce: null, apilando: false,
+  Object.assign(obra, { n, slots: makeSlots(d), extra: makeExtra(d), items: [], roofSlot: { x: 0, z: 0, y: Y0 + d.ny * BH + 0.6, ent: null }, dirt: 0, level: 0, nivel0: null, siteReady: false, done: false, party: 0, cruce: null, apilando: false,
     despejado: !d.despejar, demolido: !d.demoler, esc: 0, escTot: 0, perdido: 0, empuje: 0, lec: 0, pausa: 0 });
   slab.visible = false;
   terrain.roughSite(n, d.demoler); abrirCalle(!!d.puente);
@@ -383,7 +383,7 @@ export function updateMissions(dt, carrying) {
     if (!ents.some((q) => q.kind === 'viejo') && (obra.esc > obra.escTot - 0.1 || (!sueltos && rub < 0.1))) { obra.demolido = true; audio.good(); toastAll('¡Terreno limpio!'); }
   }
   if (!obra.siteReady && !obra.def.escuela) {
-    obra.level = terrain.levelProgress();
+    obra.level = terrain.levelProgress(); obra.nivel0 ??= Math.min(0.8, obra.level); // cómo estaba al empezar: la barra arranca vacía
     if (obra.level > 0.87 && obra.despejado && obra.demolido) {
       const pu = obra.def.puente;
       obra.siteReady = true; terrain.finishSite(); if (pu) { terrain.makeBridge(TOPE); agua.visible = true; } else slab.visible = true; audio.party(); toastAll(pu ? '¡Llegó el agua! Ahora hay que hacer el puente' : '¡Terreno nivelado! Ya hay piso para construir');
@@ -409,24 +409,25 @@ export function updateMissions(dt, carrying) {
 // Lo que todavía estorba dentro de la obra
 const quedan = () => obra.items.filter((e) => !e.gone && (e.carrier || terrain.inSite(e.body.position.x, e.body.position.z, 1.5)));
 const pct = (v) => Math.max(0, Math.min(1, v));
+// p: cuánto va, de 0 a 1. u: en cuántas partes se divide la barra, para lo que se cuenta por piezas
 export function steps(i = 0) {
   const need = obra.slots.length, pl = placed(), full = pl + ents.filter((e) => e.kind === 'bloque' && e.filled && !e.slot && !e.lost && Math.abs(e.body.position.z + 43) > 9).length;
   const d = obra.def, T = d.tierra, r = obra.siteReady, k = obra.items.length, st = [];
-  if (d.escuela) { const a = AL[i] || AL[0]; return a.L.map((l, k) => { const es = k === a.act && !obra.done; return { id: 'l' + k, t: l.t, ahora: es, p: obra.done || a.hechas.has(k) || (es && a.pausa > 0) ? 1 : es ? Math.min(0.99, l.p()) : 0, n: es ? l.n() : '' }; }); }
-  if (d.despejar) st.push({ id: 'despejar', t: 'Despejar el terreno', p: obra.despejado ? 1 : pct((k - quedan().length) / k) * 0.99, n: `${k - quedan().length}/${k}` });
+  if (d.escuela) { const a = AL[i] || AL[0]; return a.L.map((l, k) => { const es = k === a.act && !obra.done; return { id: 'l' + k, t: l.t, ahora: es, p: obra.done || a.hechas.has(k) || (es && a.pausa > 0) ? 1 : es ? Math.min(0.99, l.p()) : 0, u: l.u }; }); }
+  if (d.despejar) st.push({ id: 'despejar', t: 'Despejar el terreno', p: obra.despejado ? 1 : pct((k - quedan().length) / k) * 0.99, u: k });
   if (d.demoler) {
-    const v = ents.filter((e) => e.kind === 'viejo').length, e = Math.min(obra.escTot, Math.floor(obra.esc + 0.1));
-    st.push({ id: 'demoler', t: 'Demoler el edificio viejo', p: 1 - v / 4, n: `${4 - v}/4` }, { id: 'escombros', t: 'Llevar los escombros', p: obra.demolido ? 1 : Math.min(0.99, pct(obra.esc / obra.escTot)), n: `${e}/${obra.escTot}` });
+    const v = ents.filter((e) => e.kind === 'viejo').length;
+    st.push({ id: 'demoler', t: 'Demoler el edificio viejo', p: 1 - v / 4, u: 4 }, { id: 'escombros', t: 'Llevar los escombros', p: obra.demolido ? 1 : Math.min(0.99, pct(obra.esc / obra.escTot)) });
   }
   st.push(
-    { id: 'tierra', t: 'Sacar tierra en camión', p: r ? 1 : pct((obra.dirt + 0.05) / T), n: `${Math.min(T, Math.max(0, Math.floor(obra.dirt + 0.05)))}/${T}` },
-    { id: 'nivelar', t: 'Nivelar el terreno', p: r ? 1 : Math.min(0.99, pct((obra.level - 0.3) / 0.57)), n: '' },
-    { id: 'llenar', t: 'Llenar bloques con cemento', p: obra.done ? 1 : pct(full / need), n: `${obra.done ? need : Math.min(full, need)}/${need}` },
-    { id: 'apilar', t: d.puente ? 'Colocar los pilares' : 'Apilar con la grúa', p: obra.done ? 1 : pct(pl / need), n: `${obra.done ? need : pl}/${need}`, ...(obra.apilando && !obra.done && r ? { ahora: true } : {}) });
+    { id: 'tierra', t: 'Sacar tierra en camión', p: r ? 1 : pct((obra.dirt + 0.05) / T) },
+    { id: 'nivelar', t: 'Nivelar el terreno', p: r ? 1 : Math.min(0.99, pct((obra.level - (obra.nivel0 ?? 1)) / (0.87 - (obra.nivel0 ?? 0)))) },
+    { id: 'llenar', t: 'Llenar bloques con cemento', p: obra.done ? 1 : pct(full / need), u: need },
+    { id: 'apilar', t: d.puente ? 'Colocar los pilares' : 'Apilar con la grúa', p: obra.done ? 1 : pct(pl / need), u: need, ...(obra.apilando && !obra.done && r ? { ahora: true } : {}) });
   const x = obra.extra.filter((s) => s.ent).length;
-  if (d.roof) st.push({ id: 'techo', t: 'Poner el techo', p: obra.done || obra.roofSlot.ent ? 1 : 0, n: '' });
-  if (d.antena) st.push({ id: 'antena', t: 'Colocar la antena', p: obra.done ? 1 : 0, n: '' });
-  if (d.puente) st.push({ id: 'tramos', t: 'Apoyar los tramos', p: obra.done ? 1 : x / 3, n: `${x}/3` }, { id: 'asfalto', t: 'Asfaltar la calle', p: obra.done ? 1 : calle.asf, n: `${Math.floor(calle.asf * 100)}%` }, { id: 'alisar', t: 'Alisar el asfalto', p: obra.done || calle.lista ? 1 : Math.min(0.99, calle.lis / 0.8), n: '' }, { id: 'cruce', t: 'Cruzar con el camión cargado', p: obra.done ? 1 : 0, n: '' });
+  if (d.roof) st.push({ id: 'techo', t: 'Poner el techo', p: obra.done || obra.roofSlot.ent ? 1 : 0 });
+  if (d.antena) st.push({ id: 'antena', t: 'Colocar la antena', p: obra.done ? 1 : 0 });
+  if (d.puente) st.push({ id: 'tramos', t: 'Apoyar los tramos', p: obra.done ? 1 : x / 3, u: 3 }, { id: 'asfalto', t: 'Asfaltar la calle', p: obra.done ? 1 : calle.asf }, { id: 'alisar', t: 'Alisar el asfalto', p: obra.done || calle.lista ? 1 : Math.min(0.99, calle.lis / 0.8) }, { id: 'cruce', t: 'Cruzar con el camión cargado', p: obra.done ? 1 : 0 });
   return st;
 }
 // Próxima ayuda: texto + lugar que señala la flecha
