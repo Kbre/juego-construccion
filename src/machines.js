@@ -477,11 +477,13 @@ function crane(m, aim, inp, dt) {
 
   if (m.auto) {
     const near = Math.hypot(m.hook.x - att.x, m.hook.z - att.z);
-    if (near < 1.6 && lista) {
-      m.hy = to(m.hy, att.y, HOIST_AUTO * dt);
-      if (Math.abs(m.hy - att.y) < 0.35 && Math.abs(m.hook.y - att.y) < 1.5) {
-        const e = m.auto.ent;
-        m.cargo = e; e.carrier = m; e.body.allowSleep = false; e.body.wakeUp(); m.auto = null; m.lift = Math.max(m.hy + 4, Math.min(m.alto || 0, m.tip.y - 2)); audio.clank(); // vuelve a la altura del viaje anterior
+    // Dada vuelta o acostada, la punta de donde se agarra puede quedar bajo tierra o fuera de alcance: baja hasta el piso y, si tarda, alcanza con estar cerca
+    const y = Math.max(att.y, terrain.height(att.x, att.z) + 0.3, terrain.height(m.hook.x, m.hook.z) + 0.3), tarda = m.auto.t > 8;
+    if (near < (tarda ? 4 : 1.6) && lista) {
+      m.hy = to(m.hy, y, HOIST_AUTO * dt);
+      if (Math.abs(m.hy - y) < 0.35 && Math.abs(m.hook.y - y) < 1.5) {
+        const e = m.auto.ent; m.hy = Math.min(m.hy, att.y); // la cuerda se tensa de a poco
+        m.cargo = e; e.carrier = m; e.body.allowSleep = false; e.body.wakeUp(); m.auto = null; m.lift = Math.max(y + 4, Math.min(m.alto || 0, m.tip.y - 2)); audio.clank(); // vuelve a la altura del viaje anterior
         hooks.grabbed && hooks.grabbed(e, m);
       }
     }
@@ -491,7 +493,7 @@ function crane(m, aim, inp, dt) {
   if (m.cargo) { hooks.cuidar && hooks.cuidar(m.cargo); if (inp && inp.lift > 0) m.viaje = Math.max(m.viaje || 0, m.hy); else if (!m.lift && Math.abs(m.angV) * m.rad + Math.abs(m.radV || 0) > 0.8) m.viaje = m.hy; }
   // guardada, el gancho va recogido bajo la punta y después vuelve a la altura que tenía
   const g = m.fixed ? 0 : suave(m.fold * 2 - 0.6), hy = g > 0 ? m.hy + (m.tip.y - 1.1 - m.hy) * g : m.hy;
-  if (lista) m.hy = Math.max(terrain.height(m.hook.x, m.hook.z) + 0.3, Math.min(m.hy, m.tip.y - 1.5));
+  if (lista) { const piso = terrain.height(m.hook.x, m.hook.z) + 0.3; m.hy = Math.max(m.cargo ? Math.min(piso, attachPoint(m.cargo, att).y) : piso, Math.min(m.hy, m.tip.y - 1.5)); }
 
   if (m.cargo) { attachPoint(m.cargo, att); m.hook.set(att.x, att.y, att.z); }
   else {
