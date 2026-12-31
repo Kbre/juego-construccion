@@ -17,7 +17,6 @@ const rotos = []; // { e, piezas, sacado }
 const rnd = (a) => (Math.random() - 0.5) * 2 * a, vx = new THREE.Vector3(), qx = new THREE.Quaternion();
 const OTROS = { bloque: 'el bloque suelto', escombro: 'el escombro', pedazo: 'los pedazos', techo: 'el techo', antena: 'la antena', puente: 'el tramo' };
 export const nombre = (e) => (e.isMachine ? (e.id === 'volcador' || e.id === 'cemento' ? 'el ' : 'la ') + e.name.toLowerCase() : e.smash ? 'la bola' : OTROS[e.kind] || (T[e.tipo] ? T[e.tipo][2] : 'lo que está ahí'));
-const decir = (t) => machines.forEach((m) => m.player && m.player.say(t));
 
 export function iniciarDanio() {
   for (const e of ents) if (e.kind === 'cosa' && T[e.tipo]) e.vida = 1;
@@ -137,9 +136,9 @@ const cerca = (m) => { const p = m.fixed ? m.hook : m.body.position; let best = 
 const volcada = (m) => !m.fixed && m.body.quaternion.vmult(C.Vec3.UNIT_Y).y < 0.7;
 // Tecla T: arregla la máquina propia; si no hace falta, lo que haya roto cerca; y si no hay nada, endereza
 export function arreglar(m) {
-  const R = rotos.find((r) => r.e === m); if (R) return reparar(R);
+  const R = rotos.find((r) => r.e === m); if (R) { R.quien = m.player; return reparar(R); }
   if (m.fallen || volcada(m)) return straighten(m);
-  const c = cerca(m); if (c) return reparar(c);
+  const c = cerca(m); if (c) { c.quien = m.player; return reparar(c); }
   straighten(m);
 }
 // Qué cartel mostrar: { propia } si la máquina está rota, { otra } si hay algo roto cerca
@@ -170,7 +169,7 @@ export function updateDanio(dt) {
   for (const g of G.golpes.splice(0)) golpear(...g);
   for (const R of rotos.slice()) {
     for (const o of R.piezas) if (o.suelta > 0 && (o.suelta -= dt) <= 0 && !R.yendo) { o.body.collisionResponse = true; o.noBounce = true; }
-    if (R.fin !== undefined && (R.fin -= dt) <= 0) { const n = nombre(R.e); terminar(R); decir('¡Listo! Quedó como nuevo: ' + n); }
+    if (R.fin !== undefined && (R.fin -= dt) <= 0) { const n = nombre(R.e); terminar(R); for (const q of new Set([R.quien, R.e.player])) q && q.say('¡Listo! Quedó como nuevo: ' + n); }
   }
   for (const m of machines) {
     if (m.vida === undefined) continue;

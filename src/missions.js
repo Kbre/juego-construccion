@@ -31,7 +31,8 @@ const guardar = () => { try { localStorage.setItem('progreso', JSON.stringify(pr
 const YARD = [[15, -20], [21, -20], [27, -20], [15, -5], [21, -5], [27, -5]];
 const Y0 = 0.08, NOROT = new C.Quaternion();
 export const obra = { n: 0, def: null, slots: [], roofSlot: null, extra: [], items: [], lec: 0, dirt: 0, level: 0, siteReady: false, done: false, onDone: null };
-let toastAll = () => {}; // toastAll(texto, i): sin i, a los dos
+let toastAll = () => {}; // toastAll(texto, i): sin i, a los dos. Solo para lo que cambia la obra de los dos
+const avisarA = (m, t) => m.player && m.player.say(t); // lo que hizo una máquina le importa solo a quien la maneja
 export const setToast = (f) => { toastAll = f; };
 hooks.avisar = (t) => toastAll(t);
 
@@ -57,7 +58,7 @@ hooks.fill = (e, a) => {
   e.fill += a; e.fillMesh.visible = true; e.fillMesh.position.y = -BH / 2 + 0.2 + Math.min(1, e.fill) * (BH - 0.3);
   if (e.fill >= 0.99) {
     const c = obra.def.cols; finishBlock(e, obra.def.puente ? 'pilar' : c[colorI % c.length], colorI % 4 === 0); colorI++;
-    const p = e.body.position; puff(p.x, p.y + 1.5, p.z, 24, CONFETI, { speed: 4, up: 2 }); audio.good(); toastAll('¡Bloque listo para la grúa!');
+    const p = e.body.position; puff(p.x, p.y + 1.5, p.z, 24, CONFETI, { speed: 4, up: 2 }); audio.good(); avisarA(byId.cemento, '¡Bloque listo para la grúa!');
   }
 };
 function makeRoof(def, x, y, z) {
@@ -168,9 +169,9 @@ hooks.released = (e, m) => {
   e.gentle = false;
   if (best) return estorbo(best, e) ? undefined : put(e, best); // si la grúa la perdió sobre algo, cae como cualquier cosa
   if (!near || obra.done) return;
-  if (rafaga > 0.2 && e.filled && obra.siteReady) { e.gentle = true; return toastAll('¡El viento lo corrió! Probá cuando se calme'); }
-  if (e.kind === 'bloque' && !e.filled) toastAll('¡Ese bloque está vacío! Llenalo con cemento');
-  else if (e.kind === 'bloque' && !obra.siteReady) toastAll('Primero hay que nivelar el terreno');
+  if (rafaga > 0.2 && e.filled && obra.siteReady) { e.gentle = true; return avisarA(m, '¡El viento lo corrió! Probá cuando se calme'); }
+  if (e.kind === 'bloque' && !e.filled) avisarA(m, '¡Ese bloque está vacío! Llenalo con cemento');
+  else if (e.kind === 'bloque' && !obra.siteReady) avisarA(m, 'Primero hay que nivelar el terreno');
 };
 hooks.cuidar = (e) => { e.gentle = targets(e).length > 0; }; // lo que se está por apilar no rompe el edificio si lo choca
 hooks.dirtAt = (x, z, v, rub = 0) => {
@@ -221,8 +222,8 @@ function puente(dt) {
   for (const m of machines) if (!m.fixed && Math.abs(m.v) > 0.5) { const p = m.body.position; if (Math.abs(p.x) < 4.6 && Math.abs(p.z) < 7 && p.y < 0.4 && Math.random() < dt * 25) puff(p.x, -0.3, p.z, 3, ['#bfe6fa', '#ffffff'], { speed: 3, size: 0.22, spread: 2.5 }); }
   if (obra.done || !armado() || !calle.lista) return;
   const vo = byId.volcador, p = vo.body.position, en = Math.abs(p.z) < 3.4 && p.y > 1.6, arriba = en && Math.abs(p.x) < 5.3, c = obra.cruce;
-  if (arriba && !c) { obra.cruce = { s: Math.sign(p.x) }; audio.creak(); if (vo.load < 3.9) toastAll('¡El camión tiene que ir cargado!'); }
-  else if (!arriba && c) { obra.cruce = null; if (en && Math.sign(p.x) === -c.s) { if (vo.load >= 3.9) { toastAll('¡El puente aguanta!'); finish(); } else toastAll('Cargá el camión hasta la mitad y cruzá otra vez'); } }
+  if (arriba && !c) { obra.cruce = { s: Math.sign(p.x) }; audio.creak(); if (vo.load < 3.9) avisarA(vo, '¡El camión tiene que ir cargado!'); }
+  else if (!arriba && c) { obra.cruce = null; if (en && Math.sign(p.x) === -c.s) { if (vo.load >= 3.9) { toastAll('¡El puente aguanta!'); finish(); } else avisarA(vo, 'Cargá el camión hasta la mitad y cruzá otra vez'); } }
 }
 function breakOff(e, v) {
   if (e.kind === 'viejo') return demoler(e, v);

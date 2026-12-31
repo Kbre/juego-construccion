@@ -71,6 +71,7 @@ DEF.forEach((d, i) => {
   if (d.fixed) {
     Object.assign(m, { sway: 0, damage: 0, hitT: 0, pieces: [], onHit: (v, o) => {
       if (o.gentle) return;
+      m.pego = o.player || (o.armOf || o.carrier || {}).player;
       const b = o.body.velocity; // solo cuenta la velocidad horizontal
       hurt(m, Math.min(v, Math.hypot(b.x, b.z)) * Math.min(1, o.mass / 2200) * (o.smash ? 2 : APLASTA[o.id] > 2 ? 1.4 : 1), b);
     } });
@@ -435,7 +436,7 @@ function crane(m, aim, inp, dt) {
   if (m.fallen) { if (m.falling) fall(m, dt); return; }
   if (m.fixed) {
     m.hitT -= dt; m.damage = Math.max(0, m.damage - 0.003 * dt);
-    if (m.warn) { m.warn = false; for (const c of machines) c.player && c.player.say(m.damage > 0.6 ? '¡Cuidado! La grúa torre está por caerse' : 'La grúa torre recibió un golpe'); }
+    if (m.warn) { m.warn = false; for (const q of new Set([m.player, m.pego])) q && q.say(m.damage > 0.6 ? '¡Cuidado! La grúa torre está por caerse' : 'La grúa torre recibió un golpe'); }
   }
   let tx = aim && aim.x, tz = aim && aim.z;
   if (m.auto) {
