@@ -372,11 +372,13 @@ function finish() {
   progreso.max = Math.max(progreso.max, Math.min(ULTIMA, obra.n + 1)); guardar();
   obra.onDone && setTimeout(obra.onDone, 2500);
 }
-// Un bloque vacío volcado o de cabeza no se puede llenar, y mientras esté ahí el semi no trae otro: a los 2 segundos se endereza solo
-function enderezar(dt) {
+// Un bloque vacío volcado o de cabeza no se puede llenar, y mientras esté ahí el semi no trae otro: se avisa, y al levantarlo
+// con una grúa se endereza. En el aprendizaje no se puede cambiar de máquina: ahí se endereza solo
+function volcados(dt) {
   for (const e of ents) if (e.kind === 'bloque' && !e.filled && !e.slot && !e.montado) {
     const b = e.body; if (e.carrier || e.tween || b.quaternion.vmult(C.Vec3.UNIT_Y).y > 0.8 || b.velocity.length() > 0.8) { e.volcado = 0; continue; }
-    if ((e.volcado = (e.volcado || 0) + dt) < 2) continue;
+    const antes = e.volcado || 0; if ((e.volcado = antes + dt) < 2) continue;
+    if (!obra.def.escuela) { if (antes < 2) { audio.bad(); toastAll('¡Un bloque quedó dado vuelta! Hay que enderezarlo con una grúa'); } continue; }
     e.volcado = 0; e.vueltas = (e.vueltas || 0) + 1;
     if (e.vueltas > 2) { e.vueltas = 0; correr(e); continue; } // ahí no hay caso: a un lugar libre
     const p = b.position, f = b.quaternion.vmult(C.Vec3.UNIT_X), p1 = new C.Vec3(p.x, p.y + 0.9, p.z);
@@ -386,7 +388,7 @@ function enderezar(dt) {
 let slow = 0;
 export function updateMissions(dt, carrying) {
   while (G.breakQueue.length) breakOff(...G.breakQueue.pop());
-  viento(dt); puente(dt); enderezar(dt);
+  viento(dt); puente(dt); volcados(dt);
   for (const e of ents) if (e.correas) e.correas.visible = !!e.carrier;
   if (obra.def.escuela) aprender(dt);
   // Fantasmas verdes: dónde se puede apoyar lo que lleva la grúa
@@ -503,10 +505,13 @@ export function hint(cur) {
     if (!r) return { text: `Ya viene el camión con ${todo}`, at: alSemi() };
     return go(torre, c ? { text: `Soltá ${nm} en el lugar verde`, at: { x: s ? s.x : 0, y: obra.def.ny * BH + 6, z: s ? s.z : 0 } } : { text: `Hacé clic en ${nm} para agarrar${nm.startsWith('la ') ? 'la' : 'lo'}`, at: at(r, 6) });
   }
+  const vacios = ents.filter((e) => e.kind === 'bloque' && !e.filled && !e.slot && !e.viaja), dv = vacios.find((e) => e.volcado >= 2), em = vacios.find((e) => !(e.volcado >= 2));
+  if (crane && crane.cargo && vacios.includes(crane.cargo)) return { text: 'Cuando esté derecho, apoyalo despacio en el piso', at: null };
+  if (dv && crane && !crane.cargo) return { text: 'Este bloque está dado vuelta: agarralo y levantalo para enderezarlo', at: at(dv, 3) };
   const ready = ents.find((e) => e.kind === 'bloque' && e.filled && !e.slot && !e.carrier && Math.hypot(e.body.position.x, e.body.position.z + 17) < 31);
   if (torre.cargo && torre.cargo.filled) return { text: 'Llevalo al lugar verde y hacé clic para soltar', at: { x: 0, y: 12, z: 0 } };
   if (ready && (on(torre) || S.llenar >= 1 || obra.apilando)) return go(torre, { text: 'Hacé clic en un bloque lleno', at: at(ready, 3) });
-  const em = ents.find((e) => e.kind === 'bloque' && !e.filled && !e.slot && !e.viaja);
+  if (dv && !em && !crane) return { text: `Hay un bloque dado vuelta: enderezalo con una grúa (tecla ${(grua.player ? torre : grua).num})`, at: at(dv, 3) };
   if (ce.tank < 0.3) return go(ce, { text: 'Cargá cemento junto al silo', at: { ...MIX, y: 4 } });
   if (!em) return { text: 'Esperá: ya viene el camión con más bloques', at: alSemi() };
   return go(ce, { text: 'Estacioná cerca y mantené clic en un bloque vacío', at: at(em, 3) });
