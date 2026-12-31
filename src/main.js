@@ -244,8 +244,17 @@ function updateCam(p, dt) {
   v3.copy(p.focus); v3.y += Math.sin(time * 61 + p.i) * p.shake; v3.x += Math.sin(time * 47) * p.shake * 0.6;
   p.cam.lookAt(v3); p.cam.updateMatrixWorld();
 }
+// Apuntando con teclas, el punto va pegado al vehículo: si dobla, gira con él y el brazo no cambia respecto de las orugas o las ruedas
+function girarPunto(p) {
+  const m = p.m, h = m.fixed ? 0 : heading(m.body), g = p.rumboDe === m ? wrap(h - p.rumbo) : 0;
+  p.rumboDe = m; p.rumbo = h;
+  if (!g || !p.keysAim) return;
+  const s = Math.sin(g), c = Math.cos(g), { x, z } = p.off;
+  p.off.x = x * c + z * s; p.off.z = z * c - x * s;
+}
 function updateAim(p) {
   const m = p.m, skip = [m.body];
+  girarPunto(p);
   if (m.cargo) skip.push(m.cargo.body);
   if (p.keysAim) { const b = m.body.position; O.set(b.x + p.off.x, 60, b.z + p.off.z); dir.set(0, -1, 0); if (!m.fixed) skip.push(byId.torre.body); }
   else {
