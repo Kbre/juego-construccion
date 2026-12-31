@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { scene, terrain, ents, stepWorld, syncMeshes, updateParticles, castAim, G, DT, C } from './world.js';
-import { machines, todas, byId, updateMachine, preStep, stepTools, heading, jump, sendHome, hooks, TRUCK_CAP, TANK, TOLVA, SCOOP } from './machines.js';
+import { machines, todas, byId, updateMachine, preStep, stepTools, attachPoint, heading, jump, sendHome, hooks, TRUCK_CAP, TANK, TOLVA, SCOOP } from './machines.js';
 import { arreglar, avisoRoto, estado, color, updateDanio, iniciarDanio, rotos } from './danio.js';
 import { obra, startObra, jugarObra, leccion, ocupada, alumnos, progreso, ULTIMA, loadCity, buildScenery, updateMissions, steps, hint, setToast, OBRAS } from './missions.js';
 import { calle } from './calle.js';
@@ -252,6 +252,7 @@ function girarPunto(p) {
   const s = Math.sin(g), c = Math.cos(g), { x, z } = p.off;
   p.off.x = x * c + z * s; p.off.z = z * c - x * s;
 }
+const agarre = new C.Vec3();
 function updateAim(p) {
   const m = p.m, skip = [m.body];
   girarPunto(p);
@@ -270,7 +271,7 @@ function updateAim(p) {
   const e = p.aim.ent, t = m.id === 'cemento' ? m.target : m.crane && !m.cargo && e && !e.fixed && !e.slot && (e.listo || e.body.type === C.Body.DYNAMIC) ? e : null;
   // Aro verde y grande: desde acá la herramienta funciona sobre ese objeto
   p.ring.material.color.set(t ? '#3dff7c' : p.i ? '#38d0f2' : '#ffe14d'); p.ring.scale.setScalar(t ? 2.6 : 1);
-  if (t) p.ring.position.set(t.body.position.x, t.body.position.y + t.attachY + 0.2, t.body.position.z);
+  if (t) { const q = attachPoint(t, agarre); p.ring.position.set(q.x, Math.max(q.y, t.body.position.y) + 0.2, q.z); } // aunque esté acostado, marca de dónde lo agarra la grúa
   else p.ring.position.set(p.aim.x, p.aim.y + 0.15, p.aim.z);
 }
 

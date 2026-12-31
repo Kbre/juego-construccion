@@ -13,7 +13,8 @@ const media = (chim, q) => { const s = new THREE.Shape(); s.moveTo(-h - 0.45, 0)
   if (chim) l.push(box(0.8, 1.9, 0.8, '#b5563c', [0.5, 2.0, 0.9], undefined, 0.05), box(1, 0.2, 1, W, [0.5, 2.95, 0.9], undefined, 0.05)); else l.push(cyl(0.42, 0.42, 0.12, W, [q * (h + 0.38), 1.25, 0], [0, 0, Math.PI / 2]), cyl(0.3, 0.3, 0.16, GLASS, [q * (h + 0.38), 1.25, 0], [0, 0, Math.PI / 2]));
   return part(l); };
 /* Castillo: torre de esquina */
-const torre = (col) => { const p = '#cfd6dd', l = [box(B, 0.4, B, p, [0, 0.2, 0], undefined, 0.05), cyl(1.35, 1.5, 2.3, p, [0, 1.5, 0], undefined, 20), cyl(1.62, 1.4, 0.4, '#a9b4c4', [0, 2.75, 0], undefined, 20), cone(1.85, 2.5, '#7b57d1', [0, 4.2, 0], 20), cyl(0.05, 0.05, 1.3, METAL, [0, 5.9, 0]), b0(0.8, 0.45, 0.05, col, [0.42, 6.25, 0])];
+const bandera = (col) => part([cyl(0.05, 0.05, 1.3, METAL, [0, 5.9, 0]), b0(0.8, 0.45, 0.05, col, [0.42, 6.25, 0])]);
+const torre = () => { const p = '#cfd6dd', l = [box(B, 0.4, B, p, [0, 0.2, 0], undefined, 0.05), cyl(1.35, 1.5, 2.3, p, [0, 1.5, 0], undefined, 20), cyl(1.62, 1.4, 0.4, '#a9b4c4', [0, 2.75, 0], undefined, 20), cone(1.85, 2.5, '#7b57d1', [0, 4.2, 0], 20), ];
   for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; l.push(b0(0.4, 0.85, 0.1, '#3b4654', [Math.sin(a) * 1.4, 1.6, Math.cos(a) * 1.4], [0, a, 0])); for (const k of [-1.35, 1.35]) l.push(box(0.55, 0.5, 0.4, p, [Math.sin(a) * 1.52 + Math.cos(a) * k, 0.6, Math.cos(a) * 1.52 - Math.sin(a) * k], [0, a, 0], 0.04)); }
   return part(l); };
 export const almena = () => part([-1.2, 0, 1.2].map((x) => box(0.7, 0.6, 0.4, '#cfd6dd', [x, 0.3, h - 0.2], undefined, 0.04)));
@@ -30,16 +31,16 @@ const RA = () => part([med(), box(2.5, 1.7, 2.7, '#8aa7f5', [0, 1.15, -1.7], und
 const RB = () => part([med(), cyl(0.95, 0.95, 1.5, '#c98b52', [0, 1.75, -2], undefined, 16), cone(1.1, 0.7, '#8a5a30', [0, 2.85, -2], 16), ...[1.2, 1.9].map((y) => cyl(0.98, 0.98, 0.08, DARK, [0, y, -2], undefined, 16)), ...[-1, 1].flatMap((x) => [-1, 1].map((z) => b0(0.14, 0.9, 0.14, GREY, [x * 0.6, 0.65, -2 + z * 0.6]))),
   ...[0.5, 2.2].flatMap((z) => [box(1.8, 0.95, 1.2, '#dfe5ea', [0, 0.8, z], undefined, 0.06), cyl(0.42, 0.42, 0.08, DARK, [0, 1.3, z], undefined, 16), b0(0.7, 0.04, 0.1, METAL, [0, 1.36, z]), b0(0.1, 0.04, 0.7, METAL, [0, 1.36, z])])]);
 
-// k: a qué lugar va (las que comparten k son intercambiables). alto: de dónde la agarra la grúa. cuerpo: [medio ancho, alto] de lo que sobresale
+// k: a qué lugar va (las que comparten k son intercambiables). alto: de dónde la agarra la grúa. cajas: la forma para los choques, [medio ancho, medio fondo, desde, hasta, x, z], con el piso en 0
 const E1 = { w: B, d: B, alto: 2.6, plana: true };
 const TECHOS = {
-  casa: () => [-1, 1].map((q) => ({ k: q, x: q * h, z: 0, w: B, d: B, alto: 2.5, nom: 'el techo', geo: () => media(q > 0, q), cuerpo: [0.9, 2.2] })),
+  casa: () => [-1, 1].map((q) => ({ k: q, x: q * h, z: 0, w: B, d: B, alto: 2.5, nom: 'el techo', geo: () => media(q > 0, q), cajas: [[1.72, 1.72, 0, 0.7], [1.72, 1.25, 0.7, 1.3], [1.72, 0.65, 1.3, 1.9], [1.72, 0.2, 1.9, 2.45], ...(q > 0 ? [[0.4, 0.4, 1.4, 3, 0.5, 0.9]] : [])] })),
   escuela: () => [
-    { k: 0, x: -h, z: h, ...E1, plana: false, alto: 4.5, nom: 'el reloj', geo: E.campana, cuerpo: [0.95, 3.4] },
+    { k: 0, x: -h, z: h, ...E1, plana: false, alto: 4.5, nom: 'el reloj', geo: E.campana, cajas: [[1.72, 1.72, 0, 0.3], [0.95, 0.95, 0.3, 3.4], [1, 1, 3.4, 3.9], [0.45, 0.45, 3.9, 4.45]] },
     { k: 1, x: h, z: h, ...E1, nom: 'la cancha', geo: () => E.cancha([0, 2]) },
     { k: 2, x: -h, z: -h, ...E1, nom: 'la huerta', geo: () => E.huerta([1, 3]) },
     { k: 3, x: h, z: -h, ...E1, nom: 'el panel solar', geo: () => E.solar([1, 2]) }],
-  castillo: () => ['#ff5b8a', '#ffd21f', '#35b56a', '#2f9be8'].map((c, i) => ({ k: 0, x: i % 2 ? B : -B, z: i < 2 ? h : -h, w: B, d: B, alto: 6.5, nom: 'la torre', geo: () => torre(c), cuerpo: [1.4, 5] })),
+  castillo: () => ['#ff5b8a', '#ffd21f', '#35b56a', '#2f9be8'].map((c, i) => ({ k: 0, x: i % 2 ? B : -B, z: i < 2 ? h : -h, w: B, d: B, alto: 5.4, nom: 'la torre', geo: torre, bandera: c, cajas: [[1.72, 1.72, 0, 0.5], [1.25, 1.25, 0.5, 2.9], [1.4, 1.4, 2.9, 3.5], [0.85, 0.85, 3.5, 4.5], [0.35, 0.35, 4.5, 5.4]] })),
   rascacielos: () => [RB, RA].map((geo, i) => ({ k: i, x: i ? h : -h, z: 0, w: B, d: 2 * B, alto: 3.6, plana: true, nom: 'el techo', geo })),
 };
 export const piezas = (tipo) => (TECHOS[tipo] ? TECHOS[tipo]() : []);
@@ -47,5 +48,6 @@ export const piezas = (tipo) => (TECHOS[tipo] ? TECHOS[tipo]() : []);
 export function modeloTecho(p) {
   const g = new THREE.Group(), m = p.geo(); m.position.y = -0.6; g.add(m); let correas = null;
   if (p.plana) { correas = part([-1, 1].flatMap((x) => [-1, 1].map((z) => M.bar([x * (p.w / 2 - 0.15), -0.3, z * (p.d / 2 - 0.15)], [0, p.alto - 0.6, 0], 0.07, '#ff7a1a')))); correas.visible = false; g.add(correas); }
-  return { g, correas };
+  const ban = p.bandera && bandera(p.bandera); if (ban) { ban.position.y = -0.6; g.add(ban); } // la bandera se guarda mientras la lleva la grúa: el gancho agarra de la punta
+  return { g, correas, bandera: ban };
 }

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import * as M from './models.js';
 import { C, terrain, ents, scene, G, addEntity, plant, removeEntity, boxShape, boxCorners, setStatic, setDynamic, uproot, puff, CONFETI } from './world.js';
-import { machines, byId, hooks, release, sendHome, DUMP, MIX, PLANTA, TRUCK_CAP, TABLERO } from './machines.js';
+import { machines, byId, hooks, release, attachPoint, sendHome, DUMP, MIX, PLANTA, TRUCK_CAP, TABLERO } from './machines.js';
 import { lecciones, quitarAro } from './aprender.js';
 import { nombre } from './danio.js';
 import { calle, abrirCalle, verCalle, ayuda } from './calle.js';
@@ -64,8 +64,9 @@ hooks.fill = (e, a) => {
   }
 };
 function makeTecho(p, x, y, z) {
-  const { g, correas } = modeloTecho(p), w = p.w - 0.06, d = p.d - 0.06, c = p.cuerpo;
-  return addEntity({ kind: 'techo', k: p.k, nom: p.nom, correas, mass: 900, mesh: g, pos: [x, y, z], attachY: p.alto - 0.6, shapes: [boxShape(w / 2, 0.6, d / 2), ...(c ? [boxShape(c[0], c[1] / 2 - 0.3, c[0], [0, c[1] / 2 + 0.3, 0])] : [])], contacts: [...boxCorners(w / 2, 0.6, d / 2), ...(c ? boxCorners(c[0], 0.1, c[0], c[1] - 0.1).slice(0, 8).filter((q) => q.p.y > c[1] - 0.1) : [])] });
+  const { g, correas, bandera } = modeloTecho(p), L = p.cajas || [[p.w / 2 - 0.03, p.d / 2 - 0.03, 0, 1.2]], sobre = ([hx, hz, , y1, cx = 0, cz = 0]) => [-hx, hx].flatMap((dx) => [-hz, hz].map((dz) => ({ p: new C.Vec3(cx + dx, y1 - 0.6, cz + dz), r: 0 })));
+  return addEntity({ kind: 'techo', k: p.k, nom: p.nom, correas, bandera, mass: 900, mesh: g, pos: [x, y, z], attachY: p.alto - 0.6, shapes: L.map(([hx, hz, y0, y1, cx = 0, cz = 0]) => boxShape(hx, (y1 - y0) / 2, hz, [cx, (y0 + y1) / 2 - 0.6, cz])),
+    contacts: [...sobre([L[0][0], L[0][1], 0, 0]), ...L.flatMap(sobre)] });
 }
 function makeAntena(x, y, z) {
   return addEntity({ kind: 'antena', mass: 300, mesh: M.antena(), pos: [x, y, z], attachY: 4.1, angDamp: 0.5, shapes: [boxShape(0.75, 0.13, 0.75, [0, -1.27, 0]), boxShape(0.12, 2.6, 0.12, [0, 1.3, 0])], contacts: [...boxCorners(0.85, 0.05, 0.85, -1.35), { p: new C.Vec3(0, 4, 0), r: 0.2 }] });
@@ -389,7 +390,7 @@ let slow = 0;
 export function updateMissions(dt, carrying) {
   while (G.breakQueue.length) breakOff(...G.breakQueue.pop());
   viento(dt); puente(dt); volcados(dt);
-  for (const e of ents) if (e.correas) e.correas.visible = !!e.carrier;
+  for (const e of ents) { if (e.correas) e.correas.visible = !!e.carrier; if (e.bandera) e.bandera.visible = !e.carrier; }
   if (obra.def.escuela) aprender(dt);
   // Fantasmas verdes: dónde se puede apoyar lo que lleva la grúa
   const c = carrying.find((e) => targets(e).length), t = c ? targets(c) : [];
@@ -465,7 +466,7 @@ export function steps(i = 0) {
 }
 // Próxima ayuda: texto + lugar que señala la flecha
 export function hint(cur) {
-  const at = (e, up = 4) => ({ x: e.body.position.x, y: e.body.position.y + up, z: e.body.position.z }), alSemi = () => ({ x: Math.min(53, semi.x), y: 6, z: -13 });
+  const at = (e, up = 4) => ({ x: e.body.position.x, y: e.body.position.y + up, z: e.body.position.z }), alGancho = (e) => { const p = attachPoint(e, new C.Vec3()); return { x: p.x, y: Math.max(p.y, e.body.position.y) + 1, z: p.z }; }, alSemi = () => ({ x: Math.min(53, semi.x), y: 6, z: -13 });
   const on = (m) => cur.includes(m), go = (m, then) => (on(m) ? then : { text: `Subite a: ${m.name} (tecla ${m.num})`, at: m.fixed ? { x: m.body.position.x, y: 5, z: m.body.position.z } : at(m) });
   const { excavadora: ex, volcador: vo, topadora: to, cemento: ce, torre } = byId;
   if (obra.done) return { text: '¡Misión cumplida! Jugá libre o elegí otra', at: null };
@@ -503,7 +504,7 @@ export function hint(cur) {
     const k = S.tramos < 1 ? 'puente' : S.techo < 1 ? 'techo' : 'antena', c = torre.cargo && torre.cargo.kind === k ? torre.cargo : null, r = c || ents.find((e) => e.kind === k && !e.slot && !e.viaja && (e.listo || !e.montado));
     const nm = (r && r.nom) || { puente: 'el tramo', techo: 'el techo', antena: 'la antena' }[k], todo = k === 'techo' ? (obra.def.almenas ? 'las torres' : 'el techo') : k === 'puente' ? 'los tramos' : nm, s = c && targets(c)[0];
     if (!r) return { text: `Ya viene el camión con ${todo}`, at: alSemi() };
-    return go(torre, c ? { text: `Soltá ${nm} en el lugar verde`, at: { x: s ? s.x : 0, y: obra.def.ny * BH + 6, z: s ? s.z : 0 } } : { text: `Hacé clic en ${nm} para agarrar${nm.startsWith('la ') ? 'la' : 'lo'}`, at: at(r, 6) });
+    return go(torre, c ? { text: `Soltá ${nm} en el lugar verde`, at: { x: s ? s.x : 0, y: obra.def.ny * BH + 6, z: s ? s.z : 0 } } : { text: `Hacé clic en ${nm} para agarrar${nm.startsWith('la ') ? 'la' : 'lo'}`, at: alGancho(r) });
   }
   const vacios = ents.filter((e) => e.kind === 'bloque' && !e.filled && !e.slot && !e.viaja), dv = vacios.find((e) => e.volcado >= 2), em = vacios.find((e) => !(e.volcado >= 2));
   if (crane && crane.cargo && vacios.includes(crane.cargo)) return { text: 'Cuando esté derecho, apoyalo despacio en el piso', at: null };

@@ -357,7 +357,7 @@ function drive(m) {
 
 /* ---------- Grúas ---------- */
 const loc = new C.Vec3(), att = new C.Vec3(), rp = new C.Vec3(), fr = new C.Vec3();
-function attachPoint(e, out) { rp.set(0, e.attachY, 0); e.body.quaternion.vmult(rp, rp); return e.body.position.vadd(rp, out); }
+export function attachPoint(e, out) { rp.set(0, e.attachY, 0); e.body.quaternion.vmult(rp, rp); e.body.position.vadd(rp, out); return out; }
 export function release(m, silent) {
   const e = m.cargo; m.cargo = null; m.auto = null;
   if (m.viaje) { m.alto = m.viaje; m.viaje = 0; }
