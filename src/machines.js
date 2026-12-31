@@ -43,7 +43,7 @@ const DEF = [
     help: ['Clic: bajar / subir la parte de atrás', 'Abajo y avanzando, asfalta'] },
 ];
 
-const ASFALTO = Q.ASFALTO, asfMat = new THREE.MeshPhongMaterial({ color: ASFALTO, shininess: 30, specular: 0x222222 });
+const CASCOTE = '#a89f92', ASFALTO = Q.ASFALTO, asfMat = new THREE.MeshPhongMaterial({ color: ASFALTO, shininess: 30, specular: 0x222222 });
 const ropeMat = new THREE.MeshBasicMaterial({ color: '#30343a' });
 DEF.forEach((d, i) => {
   const mdl = d.model(), g = new THREE.Group();
@@ -566,7 +566,7 @@ function excavate(m, aim, inp, dt, say) {
       m.rub = rub;
       const got = rub || (tp.y - 1.5 < gy ? terrain.dig(tp.x, tp.z, 1.7, SCOOP, min) : 0);
       m.bucketLoad = got; m.phase = 'subir'; m.pt = 0;
-      if (got > 0.1) { audio.dig(); puff(tp.x, gy + 0.3, tp.z, 14, '#8f5f38', { speed: 3 }); }
+      if (got > 0.1) { audio.dig(); puff(tp.x, gy + 0.3, tp.z, 14, rub ? CASCOTE : '#8f5f38', { speed: 3 }); }
       else say(terrain.inSite(tp.x, tp.z) ? '¡Acá ya está al nivel justo!' : 'Ahí no se puede cavar');
     }
   } else if (m.phase === 'subir') {
@@ -575,12 +575,12 @@ function excavate(m, aim, inp, dt, say) {
   } else if (m.phase === 'soltar') {
     m.pt += dt; m.curl = to(m.curl, -0.7, 8 * dt);
     if (m.pt > 0.28 && m.bucketLoad > 0) {
-      const x = tp.x, z = tp.z, T = byId.volcador; let v = m.bucketLoad;
+      const x = tp.x, z = tp.z, T = byId.volcador; let v = m.bucketLoad; const polvo = m.rub > 0.05 ? CASCOTE : '#8f5f38';
       if (overBed(x, z)) { if (T.load <= 1) T.asf = false; const a = Math.min(v, TRUCK_CAP - T.load); if (m.rub) { T.rub = (T.rub || 0) + a; m.rub -= a; } T.load += a; v -= a; T.body.wakeUp(); if (v > 0.3) say('¡Camión lleno! Llevalo a descargar'); }
       if (m.rub > 0.05) { hooks.rubble(x, tp.y - 0.5, z, Math.round(m.rub)); v = 0; }
       m.rub = 0;
       if (v > 0.05) { terrain.deposit(x, z, 1.8, v); hooks.dirtAt && hooks.dirtAt(x, z, v); }
-      m.bucketLoad = 0; audio.dig(); puff(x, tp.y - 0.6, z, 16, '#8f5f38', { speed: 1.5, vy: -2 });
+      m.bucketLoad = 0; audio.dig(); puff(x, tp.y - 0.6, z, 16, polvo, { speed: 1.5, vy: -2 });
     }
     if (m.pt > 0.55) m.phase = 'libre';
   } else m.curl = to(m.curl, m.bucketLoad > 0.1 ? -2.9 : -2.1, 4 * dt);
@@ -599,7 +599,7 @@ function excavate(m, aim, inp, dt, say) {
   p.boom.getWorldPosition(wa); p.stick.getWorldPosition(wb); p.bucket.getWorldPosition(wc);
   moveLimb(m.limbs[0], wa, wb); moveLimb(m.limbs[1], wb, wc);
   if (m.clankT > 0) m.clankT -= dt;
-  p.dirt.visible = m.bucketLoad > 0.1; p.dirt.scale.setScalar(0.5 + 0.25 * m.bucketLoad);
+  const rub = Math.min(m.rub || 0, m.bucketLoad); p.cas.ver(Math.round(rub)); p.dirt.visible = m.bucketLoad > 0.1 && rub < 0.5; p.dirt.scale.setScalar(0.5 + 0.25 * m.bucketLoad);
 }
 function doze(m, inp, say) {
   if (inp && inp.click) { m.blade = !m.blade; audio.clank(); if (!m.blade && m.carried > 0.05) { const q = ahead(m, 4.4); terrain.deposit(q.x, q.z, 2, m.carried); m.carried = 0; } }
@@ -666,7 +666,7 @@ function dumpBed(m, inp, dt, say) {
     const v = Math.min(m.load, 4.5 * dt), q = ahead(m, -5), r0 = (m.rub || 0) * (v / m.load); m.rub = (m.rub || 0) - r0; m.spillR = (m.spillR || 0) + r0; m.load = m.load - v < 0.02 ? 0 : m.load - v;
     m.spill = (m.spill || 0) + v;
     if (m.spill > 0.25 || !m.load) { terrain.deposit(q.x, q.z, 2.4, m.spill, m.asf ? 1 : 0); !m.asf && hooks.dirtAt && hooks.dirtAt(q.x, q.z, m.spill, m.spillR); m.spill = m.spillR = 0; audio.hiss(0.2, 600, 0.25); }
-    const r = ahead(m, -3.6); puff(r.x, r.y + 0.5, r.z, 1, m.asf ? ASFALTO : '#8f5f38', { size: 0.35, spread: 2 });
+    const r = ahead(m, -3.6); puff(r.x, r.y + 0.5, r.z, 1, m.asf ? ASFALTO : Math.random() * m.load < (m.rub || 0) ? CASCOTE : '#8f5f38', { size: 0.35, spread: 2 });
   }
 }
 function mixCement(m, aim, inp, dt, say) {
@@ -732,7 +732,7 @@ export function updateMachine(m, player, dt) {
   if (!m.fixed && (m.ground || m.bodyGround) && (Math.abs(m.slip) > 2.5 || Math.abs(m.v) > 9) && Math.random() < 0.4) puff(m.body.position.x, m.body.position.y - 0.7, m.body.position.z, 1, '#e6cfa8', { size: 0.35, spread: 2.6, speed: 1, g: 1 });
   if (m.id === 'excavadora') excavate(m, aim, inp, dt, say);
   else if (m.id === 'topadora') { p.lift(m.bladeY); p.heap.visible = m.carried > 0.3; const h = Math.min(1, m.carried / 8); p.heap.scale.set(2.1, 0.25 + h * 0.8, 0.4 + h * 0.7); }
-  else if (m.id === 'volcador') { dumpBed(m, inp, dt, say); p.heap.material = m.asf ? asfMat : p.heap.material === asfMat ? M.mat : p.heap.material; p.bed.rotation.x = -m.bed; p.heap.visible = m.load > 0.05; const h = m.load / TRUCK_CAP; p.heap.scale.set(1.28, 0.2 + h * 1.3, 1.75); }
+  else if (m.id === 'volcador') { dumpBed(m, inp, dt, say); p.heap.material = m.asf ? asfMat : p.heap.material === asfMat ? M.mat : p.heap.material; p.bed.rotation.x = -m.bed; const rub = Math.min(m.rub || 0, m.load), h = (m.load - rub) / TRUCK_CAP; p.heap.visible = m.load - rub > 0.05; p.cas.ver(Math.ceil(rub - 0.05)); p.cas.position.y = 0.06 + (p.heap.visible ? 0.1 + h * 0.9 : 0); /* los escombros van arriba de la tierra */ p.heap.scale.set(1.28, 0.2 + h * 1.3, 1.75); }
   else if (m.id === 'asfaltadora') {
     if (inp && inp.click) { m.plancha = !m.plancha; audio.clank(); if (m.plancha && m.tank <= 0) say('La tolva está vacía: traé asfalto con el camión volcador'); }
     m.baja = to(m.baja, m.plancha ? 1 : 0, 1.4 * dt); p.bajar(m.baja);

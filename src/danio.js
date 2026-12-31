@@ -81,7 +81,7 @@ function averiar(m) {
   m.bajos = m.contacts.filter((c) => c.wheel && (m.id === 'aplanadora' ? c.p.z > 0 : p.wheels && c.p.x > 0)); m.bajos.forEach((c) => { c.p.y += 0.45; });
   if (m.hookMesh) m.hookMesh.visible = m.rope.visible = false;
   if (m.id === 'excavadora') p.boom.rotation.x = -0.15;
-  if (p.heap) p.heap.visible = false;
+  if (p.heap) p.heap.visible = false; if (p.heap && p.cas) p.cas.visible = false;
   rotos.push({ e: m, piezas, sacado: false });
   m.player && m.player.say('¡Se rompió! Hay que repararla');
 }

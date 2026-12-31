@@ -212,7 +212,15 @@ export function viejo() { // edificio abandonado
   }
   return part(l);
 }
-export const escombro = () => part([box(1.05, 0.8, 1, '#a89f92', [0, 0, 0], [0.1, 0.2, 0.05], 0.12), box(0.7, 0.6, 0.8, '#8f877b', [0.25, 0.12, -0.2], [0.5, 0.4, 0.2], 0.1), cyl(0.04, 0.04, 1.5, '#8a5a3a', [0.1, 0.2, 0.2], [0.5, 0, 1.1], 6)]);
+const trozo = () => [box(1.05, 0.8, 1, '#a89f92', [0, 0, 0], [0.1, 0.2, 0.05], 0.12), box(0.7, 0.6, 0.8, '#8f877b', [0.25, 0.12, -0.2], [0.5, 0.4, 0.2], 0.1), cyl(0.04, 0.04, 1.5, '#8a5a3a', [0.1, 0.2, 0.2], [0.5, 0, 1.1], 6)];
+export const escombro = () => part(trozo());
+// Escombros cargados en una máquina: una sola pieza, de la que se muestran los primeros k trozos. lugares = [x, y, z, giro, tamaño]
+export function cascotes(lugares, parent, pos) {
+  const m = part(lugares.map(([x, y, z, r, t]) => mergeGeometries(trozo()).applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(r * 0.3, r, r * 0.2)), new THREE.Vector3(t, t, t)))), parent, pos);
+  const c = m.geometry.attributes.position.count / lugares.length;
+  m.ver = (k) => { k = Math.min(lugares.length, Math.max(0, k)); m.visible = k > 0; m.geometry.setDrawRange(0, k * c); }; m.ver(0);
+  return m;
+}
 export const pilar = () => part([box(B, BH, B, '#c4cbd1', [0, 0, 0], undefined, 0.1), box(B + 0.1, 0.3, B + 0.1, '#a7b0b8', [0, BH / 2 - 0.16, 0], undefined, 0.05), ...[0, 1, 2, 3].flatMap((s) => { const a = (s * Math.PI) / 2; return [-1, 0, 1].map((k) => b0(0.12, BH - 0.4, 0.06, '#a7b0b8', [Math.cos(a) * k + Math.sin(a) * 1.76, -0.1, -Math.sin(a) * k + Math.cos(a) * 1.76], [0, a, 0])); })]);
 export const TR = { l: 3.55, w: 6.4 }; // tramo de puente
 export const tramo = (asfaltado) => part([b0(TR.l - 0.02, 0.5, TR.w, '#aab2b9', [0, 0, 0]), b0(TR.l - 0.02, 0.04, TR.w - 0.9, asfaltado ? '#4a5058' : '#c4cbd1', [0, 0.25, 0]), // llega de cemento; ya terminado, en la ciudad, se ve asfaltado

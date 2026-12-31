@@ -1,7 +1,7 @@
 // Modelos de las 7 máquinas, con proporciones de máquinas reales. Usa las formas básicas de models.js.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { mat, glassMat, paint, bar, box, cyl, ball, part, surf, wheels, tracks, setTracks, hyd, tower as tower1, rail, stripes, lights, grille, exhaust, steps3, b0, Z, X, HAZ, RUB, STEEL, DARK, GREY, LIGHT, METAL } from './models.js';
+import { mat, glassMat, paint, bar, box, cyl, ball, part, cascotes, surf, wheels, tracks, setTracks, hyd, tower as tower1, rail, stripes, lights, grille, exhaust, steps3, b0, Z, X, HAZ, RUB, STEEL, DARK, GREY, LIGHT, METAL } from './models.js';
 
 /* ---------- Formas ---------- */
 const ext = (pts, w) => { const s = new THREE.Shape(pts.map(([a, b]) => new THREE.Vector2(a, b))), g = new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: false }); g.translate(0, 0, -w / 2); return g; };
@@ -98,9 +98,10 @@ export function excavator() {
   const shell = [[0.02, -0.52, 0.09], [-0.16, -0.1, 0.09], [-0.02, 0.32, 0.1], [0.42, 0.56, 0.1], [1.05, 0.46, 0.09]], side = [[0.02, -0.52], [-0.16, -0.1], [-0.02, 0.32], [0.2, 0.5], [0.42, 0.56], [1.05, 0.46], [0.75, -0.1], [0.35, -0.5]];
   const bucket = part([band(shell, 1.4, GREY), prof(side, 0.08, '#6b747d', [0.7, 0, 0]), prof(side, 0.08, '#6b747d', [-0.7, 0, 0]), b0(1.5, 0.12, 0.2, DARK, [0, 0.46, 1.03]), ...[-0.6, -0.3, 0, 0.3, 0.6].map((x) => prof([[1.05, 0.52], [1.4, 0.43], [1.05, 0.38]], 0.13, METAL, [x, 0, 0])), ...[-0.23, 0.23].map((x) => prof([[-0.5, 0.42], [-0.5, 0.24], [-0.16, -0.16], [0.12, -0.18], [0.1, 0.4]], 0.09, DARK, [x, 0, 0]))], stick, [0, 0, 3.5]);
   const dirt = part([ball(0.66, '#8f5f38', [0, 0, 0], 9), ball(0.4, '#7a4f2d', [0.35, -0.2, 0.15], 7), ball(0.36, '#a06c42', [-0.35, -0.25, -0.1], 7)], bucket, [0, -0.12, 0.45]);
+  const cas = cascotes([[-0.32, -0.05, 0, 0.5, 0.72], [0.36, 0.05, 0.1, 2.1, 0.66]], bucket, [0, -0.12, 0.45]);
   hyd(H, turret, [-0.74, 0.35, 1.35], boom, [-0.34, 0.62, 1.75], 0.11, 1.3); hyd(H, turret, [-0.06, 0.35, 1.35], boom, [0.34, 0.62, 1.75], 0.11, 1.3);
   hyd(H, boom, [0, 1.3, 1.95], stick, [0, 0.4, -0.76], 0.12, 1.9); hyd(H, stick, [0, 0.42, 0.7], bucket, [0, 0.32, -0.42], 0.1, 1.75);
-  const m = { root, turret, boom, stick, bucket, dirt, L1: 4.5, L2: 3.5, tracks: tr, hyd: H }; setTracks(m, 0, 0); return m;
+  const m = { root, turret, boom, stick, bucket, dirt, cas, L1: 4.5, L2: 3.5, tracks: tr, hyd: H }; setTracks(m, 0, 0); return m;
 }
 
 /* ---------- Topadora ---------- */
@@ -147,10 +148,11 @@ export function dumper() {
     ...[-1, 1].flatMap((s) => [prof(S, 0.1, y, [s * 1.4, 0, 0]), ...top.slice(1).map((p, i) => bar([s * 1.43, top[i][1], top[i][0]], [s * 1.43, p[1], p[0]], 0.2, y2, 0.15)), bar([s * 1.43, 1.76, 3.94], [s * 1.405, 1.925, 4.95], 0.14, y2), ...[0.3, 1.0, 1.7, 2.4, 3.1].map((z) => bar([s * 1.49, z < 0.8 ? 0.16 : 0, z], [s * 1.49, yt(z) - 0.05, z], 0.13, y2)), b0(0.18, 0.24, 3.0, DARK, [s * 0.5, -0.2, 2.1])]),
     ...[-0.9, -0.3, 0.3, 0.9].map((x) => bar([x, 0, 3.76], [x, 1.66, 4.05], 0.08, y2)), ...[-0.9, 0, 0.9].map((x) => bar([x, 1.92, 4.2], [x, 2.005, 4.9], 0.1, y2)), ...[1.4, 2.4, 3.4].map((z) => b0(1.6, 0.1, 0.12, y2, [0, -0.12, z]))], root, [0, 1.5, -3.0]);
   const heap = part([ball(1, '#8f5f38', [0, 0, 0]), ball(0.4, '#7a4f2d', [0.3, 0.65, 0.35], 8), ball(0.36, '#a06c42', [-0.35, 0.65, -0.3], 8)], bed, [0, 0.06, 1.9]);
+  const cas = cascotes([[-0.62, 0.4, -1.1, 0.4, 0.95], [0.62, 0.4, 0.05, 1.9, 0.95], [-0.6, 0.4, 1.15, 2.8, 0.9], [0.62, 0.4, -1.1, 4, 0.9], [-0.62, 0.4, 0.05, 5.2, 0.95], [0.62, 0.4, 1.15, 0.9, 0.9], [-0.1, 1.05, -0.55, 2.4, 0.95], [0.1, 1.05, 0.6, 5.6, 0.9]], bed, [0, 0.06, 1.9]);
   { const q = heap.geometry.attributes.position; for (let i = 0; i < q.count; i++) if (q.getY(i) < 0) q.setY(i, 0); } // base plana: no asoma por debajo de la caja
   part([b0(1.0, 0.16, 0.34, GREY, [0, 1.06, -1.9])], root); part([b0(1.1, 0.16, 0.24, DARK, [0, -0.16, 2.9])], bed);
   hyd(H, root, [0, 1.12, -1.9], bed, [0, -0.3, 2.9], 0.15, 1.5);
-  return { root, wheels: w, wheelR: 0.66, steerN: 2, bed, heap, hyd: H };
+  return { root, wheels: w, wheelR: 0.66, steerN: 2, bed, heap, cas, hyd: H };
 }
 export function mixer() {
   const root = new THREE.Group(), c = '#e8453c', W = '#f6f6f6';

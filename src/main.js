@@ -348,7 +348,7 @@ function updateUI(dt) {
     const av = avisoRoto(m);
     if (av && av.propia) p.hintEl.textContent = av.yendo ? 'Reparando…' : `¡Está rota! Tocá ${tk} para repararla`; else if (av) p.hintEl.textContent += ` · ${tk}: reparar ${av.otra}`;
     let g = null;
-    if (m.id === 'excavadora') g = ['Pala', m.bucketLoad / SCOOP]; if (m.id === 'volcador') g = [m.asf ? 'Asfalto' : 'Tierra', m.load / TRUCK_CAP]; if (m.id === 'asfaltadora') g = ['Asfalto', m.tank / TOLVA]; if (m.id === 'cemento') g = ['Cemento', m.tank / TANK]; if (m.id === 'topadora') g = [m.blade ? 'Pala abajo' : 'Pala arriba', m.carried / 8];
+    if (m.id === 'excavadora') g = ['Pala', m.bucketLoad / SCOOP]; if (m.id === 'volcador') g = [m.asf ? 'Asfalto' : m.rub > m.load / 2 ? 'Escombros' : 'Tierra', m.load / TRUCK_CAP]; if (m.id === 'asfaltadora') g = ['Asfalto', m.tank / TOLVA]; if (m.id === 'cemento') g = ['Cemento', m.tank / TANK]; if (m.id === 'topadora') g = [m.blade ? 'Pala abajo' : 'Pala arriba', m.carried / 8];
     const p2 = p.i === 1, soloTeclas = st.n === 2 && p !== delMouse(), key = m.id + st.n + st.mouse;
     if (p.infoKey !== key) {
       p.infoKey = key;
