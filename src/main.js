@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { scene, terrain, ents, stepWorld, syncMeshes, updateParticles, castAim, G, DT, C } from './world.js';
 import { machines, todas, byId, updateMachine, preStep, stepTools, attachPoint, heading, jump, sendHome, hooks, TRUCK_CAP, TANK, TOLVA, SCOOP } from './machines.js';
 import { arreglar, avisoRoto, estado, color, updateDanio, iniciarDanio, rotos } from './danio.js';
+import { abrirPlano, planoAbierto } from './plano.js';
 import { obra, startObra, jugarObra, leccion, ocupada, alumnos, progreso, ULTIMA, loadCity, buildScenery, updateMissions, steps, hint, setToast, OBRAS } from './missions.js';
 import { calle } from './calle.js';
 import { audio } from './audio.js';
@@ -113,6 +114,7 @@ const mouse = { x: 0, y: 0, l: false, r: false, wheel: 0, click: false };
 const PREV = new Set(['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Slash', 'Quote', 'Period', 'Enter', 'PageUp', 'PageDown']);
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.altKey || e.metaKey) return;
+  if (planoAbierto()) return;
   if (e.code === 'Escape' && st.started && !e.repeat) return pause(!st.paused);
   if (st.paused) return;
   if (PREV.has(e.code)) e.preventDefault();
@@ -393,6 +395,7 @@ function updateUI(dt) {
   $('#next').style.display = obra.done ? 'block' : 'none'; st.tab = $('#mis').getBoundingClientRect().bottom;
   const h = hint(active().map((p) => p.m));
   arrow.visible = !!h.at; if (h.at) arrow.base = h.at;
+  revisarEtapa(0.15);
   for (const p of active()) { p.meta = hint([p.m]).at; p.flecha = dos ? p.meta : h.at; }
   for (const p of active()) {
     const m = p.m, tk = TACTIL ? '🔧' : p.i ? 'B' : 'T'; p.hintEl.textContent = traducir(p, st.n === 2 ? hint([m]).text : h.text);
@@ -419,11 +422,30 @@ function menuText() {
   rotulo('#mP', ...(st.n === 1 ? ['Sumar otro jugador', 'dos'] : ['Jugar de a uno', 'uno']));
   $('#mM').hidden = st.n === 1; ajuste('#mM', `Jugador ${st.mouse + 1}`, st.mouse ? 'celeste' : 'amarillo', 'mouse');
   ajuste('#mS', ...(audio.on ? ['Prendido', 'verde', 'sonido'] : ['Apagado', 'gris', 'mudo']));
+  for (const id of ['#mC', '#mC2']) ajuste(id, ...[['Sin cuentas', 'gris'], ['Fáciles', 'verde'], ['Medias', 'verde'], ['Difíciles', 'verde']][st.cuentas], 'cuentas');
   ajuste('#mL', ...(st.moon ? ['Lunar', 'rojo', 'luna'] : ['Normal', 'verde', 'tierra']));
   ajuste('#mW', ...(st.vista ? ['Desde arriba', 'celeste', 'arriba'] : ['Normal', 'verde', 'camara'])); document.body.classList.toggle('arriba', !!st.vista);
   ajuste('#mQ', ...(Q.mode === 'auto' ? ['Automáticos', 'verde', 'graficos'] : [['Mínimos', 'Bajos', 'Medios', 'Altos'][Q.lv], 'amarillo', 'graficos' + Math.max(0, Q.lv - 1)]));
 }
 $('#mM').onclick = pasarMouse;
+/* ---------- El plano: cuentas ---------- */
+st.cuentas = 1; try { const c = localStorage.getItem('cuentas'); if (/^[0-3]$/.test(c)) st.cuentas = +c; } catch { /* sin guardado */ }
+$('#mC').onclick = $('#mC2').onclick = () => { st.cuentas = (st.cuentas + 1) % 4; try { localStorage.setItem('cuentas', st.cuentas); } catch { /* sin guardado */ } menuText(); };
+// Tres cuentas antes de la misión k y después `fn`. El aprendizaje no tiene: todavía no conocen las máquinas
+function conPlano(k, fn) {
+  st.etapa = 0; st.etapaT = 0;
+  if (!st.cuentas || OBRAS[k].escuela) return fn();
+  abrirPlano(OBRAS[k].name, OBRAS[k].puente ? ['tierra', 'cemento', 'puente'] : ['tierra', 'cemento', 'grúa'], st.cuentas, fn);
+}
+// Una cuenta al terminar el terreno y otra al terminar las paredes o los pilares, unos segundos después para que se vea lo que se logró
+function revisarEtapa(dt) {
+  const d = obra.def, e = obra.done || d.escuela ? 0 : !obra.siteReady ? 0 : steps().find((s) => s.id === 'apilar').p < 1 ? 1 : 2;
+  if (e <= (st.etapa || 0)) { st.etapaT = 0; if (!obra.siteReady) st.etapa = 0; return; }
+  if ((st.etapaT = (st.etapaT || 0) + dt) < 3) return;
+  st.etapa = e; st.etapaT = 0; if (!st.cuentas) return;
+  st.paused = true; clearInput(); [0, 1].forEach((i) => audio.engine(i, false, 0));
+  abrirPlano(d.name, [e === 1 ? 'cemento' : d.puente ? 'puente' : 'grúa'], st.cuentas, () => pause(false));
+}
 function pause(v) { if (!v) { st.volvio = performance.now(); congelarTodo(); if (TACTIL && st.started) pantallaCompleta(); } // al volver del navegador se había perdido
   st.paused = v; clearInput(); $('#menu').classList.toggle('on', v); menuText(); [0, 1].forEach((i) => audio.engine(i, false, 0)); if (!v) { $('#win').classList.remove('on'); $('#mapa').classList.remove('on'); } }
 document.querySelectorAll('#start [data-p]').forEach((b) => { b.onclick = () => { audio.start(); if (TACTIL) pantallaCompleta(); b.blur(); st.elegidos = +b.dataset.p; $('#start').classList.remove('on'); verMapa(); }; });
@@ -438,11 +460,14 @@ function verMapa() {
   }).join('');
   $('#lista').querySelectorAll('button').forEach((b) => { b.onclick = () => elegir(+b.dataset.k); });
   rotulo('#mV', ...(st.started ? ['Volver al juego', 'jugar'] : ['Atrás', 'atras']));
-  st.paused = true; clearInput(); $('#mapa').classList.add('on');
+  menuText(); st.paused = true; clearInput(); $('#mapa').classList.add('on');
 }
 function elegir(k) {
   if (k > progreso.max) return;
   const sigue = obra.n === k && !obra.done;
+  if (sigue && st.started) entrar(k, true); else conPlano(k, () => entrar(k, sigue));
+}
+function entrar(k, sigue) {
   if (!st.started) { st.started = true; $('#ui').style.visibility = ''; }
   if (!sigue) jugarObra(k);
   pause(false); if (st.elegidos) { setPlayers(st.elegidos); st.elegidos = 0; }
@@ -465,7 +490,7 @@ $('#mZ').onclick = () => {
   try { localStorage.removeItem('progreso'); localStorage.removeItem('obra'); } catch { /* sin guardado */ }
   location.reload();
 };
-const next = () => { if (obra.n >= ULTIMA) return verMapa(); jugarObra(obra.n + 1); pause(false); };
+const next = () => { if (obra.n >= ULTIMA) return verMapa(); const k = obra.n + 1; st.paused = true; conPlano(k, () => { jugarObra(k); pause(false); }); };
 $('#next').onclick = (e) => { e.currentTarget.blur(); next(); }; $('#wN').onclick = next; $('#wF').onclick = () => { $('#win').classList.remove('on'); st.paused = false; clearInput(); congelarTodo(); if (TACTIL) pantallaCompleta(); };
 obra.onDone = () => { if (!obra.done) return; const fin = obra.n >= ULTIMA, s = OBRAS[obra.n + 1];
   $('#winT').textContent = (obra.n ? `${obra.def.name}: ${obra.def.puente ? 'el puente aguantó' : 'edificio terminado'}. Va a quedar en tu ciudad. ` : st.n === 2 ? 'Ya saben usar todas las máquinas. ' : 'Ya sabés usar todas las máquinas. ') + (fin ? '¡Completaste todas las misiones! Podés repetir la que quieras.' : `Se desbloqueó la misión ${obra.n + 1}: ${s.name}.`);
@@ -536,7 +561,7 @@ function medirInicio(raw) {
   // Alcanzan 60 cuadros o 5 segundos: en una compu muy lenta no se puede esperar más
   muestras.push(raw); suma += raw; if (muestras.length < 60 && (suma < 5 || muestras.length < 4)) return;
   medido = true; const m = muestras.slice(Math.min(15, muestras.length >> 1)).sort((a, b) => a - b), med = m[m.length >> 1]; // sin los primeros cuadros, que siempre son lentos
-  if (med > (Q.lv ? 1 / 38 : 1 / 28)) { bajar(med, nivel(med)); if (Q.lv === 0 && !sinPlaca && !recordado && recordar(true)) location.reload(); } // el suavizado de bordes solo se saca al cargar la página; todavía no se empezó a jugar
+  if (med > (Q.lv ? 1 / 38 : 1 / 28)) { bajar(med, nivel(med)); if (Q.lv === 0 && !sinPlaca && !recordado && recordar(true) && !planoAbierto()) location.reload(); } // el suavizado de bordes solo se saca al cargar la página; todavía no se empezó a jugar
   else if (Q.lv === 0 && !sinPlaca) { Q.lv = med < 1 / 50 ? 3 : 1; recordar(false); applyQ(); } // ahora sí da: por ejemplo, se arregló la placa
 }
 let avisoT = 0;
@@ -571,4 +596,4 @@ $('#ui').style.visibility = 'hidden'; players[1].ring.visible = false;
 machines.forEach((m) => updateMachine(m, null, 0.016)); syncMeshes(0);
 applyQ(); addEventListener('resize', () => { resize(); if (!TACTIL) congelarTodo(); });
 requestAnimationFrame(loop);
-window.__juego = { tick, render, players, machines, byId, obra, ents, terrain, down, hit, mouse, st, steps, hint, setPlayers, Q, renderer, next, hooks, calle, elegir, verMapa, progreso, leccion, scene, sortear, rotos, G, arreglar };
+window.__juego = { tick, render, players, machines, byId, obra, ents, terrain, down, hit, mouse, st, steps, hint, setPlayers, Q, renderer, next, hooks, calle, elegir, verMapa, progreso, leccion, abrirPlano, scene, sortear, rotos, G, arreglar };

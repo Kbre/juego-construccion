@@ -47,6 +47,8 @@ La grúa torre aguanta los golpes comunes. Con varios choques a turbo se cae y s
 
 G: gravedad lunar. Esc: menú (sumar jugador, sonido, gráficos).
 
+**Cuentas** (en el menú y al elegir misión): fáciles, medias, difíciles o sin cuentas. Aparecen en un plano de la obra: tres antes de cada misión, una al terminar el terreno y otra antes del techo, la antena o los tramos. El aprendizaje no tiene.
+
 **Vista** (en el menú): normal o desde arriba, en diagonal, como en los juegos de estrategia. Desde arriba la cámara no gira con la máquina: Q y E la giran de a un cuarto de vuelta. Con la grúa cargada, un cuadro blanco en el piso marca dónde caería la carga.
 
 **Computadoras viejas**: el juego mide la velocidad al empezar y, si no alcanza, baja los gráficos solo (mínimos, bajos, medios, altos). Los mínimos están pensados para máquinas sin placa de video y andan mejor con la vista desde arriba.

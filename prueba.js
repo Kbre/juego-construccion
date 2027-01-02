@@ -1,5 +1,5 @@
 // Robot de prueba (para la consola del navegador): maneja con las mismas teclas que un jugador.
-window.bot=(()=>{const J=__juego,p=J.players[0];
+window.bot=(()=>{const J=__juego,p=J.players[0];J.st.cuentas=0; // sin cuentas: el robot solo maneja
 const run=(s,f)=>{for(let i=0;i<s*60;i++){J.st.paused=false;p.keysAim=true;f&&f(i);J.tick(1/60);if(i%30==0)for(const e of J.ents)if(!isFinite(e.body.position.x))throw 'NaN '+e.kind}};
 const aim=(x,z)=>{p.quieto=false;const b=p.m.body.position;p.off={x:x-b.x,z:z-b.z}};
 const click=()=>J.hit.add('KeyP');
