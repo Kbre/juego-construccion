@@ -94,7 +94,7 @@ const cargar=()=>{take(2);L.push(['planta',goTo(-20,8.5,20,false,3),goTo(-27.5,3
 // Entra de cola a la tolva: se pone adelante, alineado con la calle, y retrocede
 const atracar=()=>{L.push([H(),goTo(-28,-16,12,false,2.5),goTo(-18,-14.5,15,false,2.5),goTo(-13.5,-8,15,false,2),goTo(-9.5,-1.2,12,false,1.5),goTo(1,0,12,false,1.5)]);L.push(goTo(P(as).x+6.4,0,20,true,.5));L.push(H())};
 cargar();atracar();volcar(4);L.push(['tolva',+as.tank.toFixed(2),'camion',+vo.load.toFixed(2),H()]);
-goTo(20,0,15,false,2);L.push(['espera en',P(vo).x.toFixed(1),H()]);take(8);L.push(H());click();run(1);L.push(H());L.push(goTo(9,0,40,false,.8),['asf',+J.calle.asf.toFixed(2),'tanque',+as.tank.toFixed(2),'z',+P(as).z.toFixed(2),H()]);
+goTo(20,0,15,false,2);L.push(['espera en',P(vo).x.toFixed(1),H()]);take(8);L.push(H());goTo(-14.6,0,25,false,.5);L.push(H());click();run(1);L.push(H());L.push(goTo(9,0,40,false,.8),['asf',+J.calle.asf.toFixed(2),'tanque',+as.tank.toFixed(2),'z',+P(as).z.toFixed(2),H()]);
 take(2);L.push(H());goTo(P(as).x+6.4,0,15,true,.5);volcar(3);L.push(['tolva',+as.tank.toFixed(2),'camion',+vo.load.toFixed(2)]);goTo(30,3,12,false,2.5);take(8);L.push(H(),goTo(20.5,0,25,false,.6),['asf',+J.calle.asf.toFixed(2),+as.tank.toFixed(2),J.steps().map(s=>+s.p.toFixed(2))]);return L};
 bot.alisar=()=>{const {J,p,run,goTo,take}=bot,L=[];take(4);L.push(J.hint([p.m]).text);const as=J.byId.asfaltadora.body.position;L.push(goTo(17,7,12,false,2),goTo(14,.5,12,false,1));L.push(goTo(-19,0,40,false,1),J.calle.lis,J.calle.lista,J.hint([p.m]).text);return L};
 // Lo mismo que edificar, pero de a un paso por vez, para no colgar la consola: await bot.obraEntera(n)

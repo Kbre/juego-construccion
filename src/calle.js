@@ -7,6 +7,7 @@ import { audio } from './audio.js';
 
 const LX = 16, PASO = 0.5, NX = (2 * LX) / PASO, ZS = [-1.9, -1.4, -0.95, -0.5, -0.1, 0.1, 0.5, 0.95, 1.4, 1.9], NZ = ZS.length - 1, TOT = NX * NZ;
 const GASTO = 7.3 / TOT; // toda la calle lleva 7,3 de asfalto: un camión lleno alcanza justo
+const POR_M2 = 7.3 / (2 * LX * 3.8); // lo mismo, por metro cuadrado: fuera de la calle gasta igual
 const st = new Uint8Array(TOT); // 0 ripio, 1 asfalto, 2 alisado
 export const calle = { lista: false, asf: 0, lis: 0, visible: false };
 const geo = new THREE.BufferGeometry(), pos = new Float32Array(TOT * 18), col = new Float32Array(TOT * 18), alto = new Float32Array(NX + 1), c = new THREE.Color();
@@ -62,10 +63,10 @@ hooks.asfaltar = (m) => { // con la plancha abajo, andando hacia adelante y con 
   if (m.baja < 0.95 || m.v < 0.15 || !m.ground) return;
   if (m.tank <= 0) { if (!m.vacia) { m.vacia = true; audio.bad(); m.player && m.player.say('¡Se acabó el asfalto! Traé más con el camión volcador'); } return; }
   m.vacia = false;
-  const n = calle.visible ? recorrer(m, -3, 2.35, 0.6, (k) => { if (st[k] || m.tank <= 0) return false; st[k] = 1; m.tank = Math.max(0, m.tank - GASTO); return true; }) : 0;
+  let n = calle.visible ? recorrer(m, -3, 2.35, 0.6, (k) => { if (st[k] || m.tank <= 0) return false; st[k] = 1; m.tank = Math.max(0, m.tank - GASTO); return true; }) : 0;
   const w = m.body.pointToWorldFrame(loc.set(0, 0, -3), new C.Vec3()), enCalle = calle.visible && Math.abs(w.x) < LX + 1 && Math.abs(w.z) < 3.4;
-  if (!enCalle) terrain.asfaltar(w.x, w.z, heading(m.body), 2.1, 0.5); // fuera de la calle también pinta, sin gastar
-  if ((n || !enCalle) && Math.random() < 0.3) { puff(w.x, w.y - 0.5, w.z, 1, '#e8ecef', { size: 0.35, spread: 4, speed: 0.5, vy: 1.2, g: -1, life: 1.2 }); if (Math.random() < 0.3) audio.hiss(0.2, 500, 0.1); }
+  if (!enCalle) { const a = terrain.asfaltar(w.x, w.z, heading(m.body), 2.1, 0.5, m.tank / POR_M2); m.tank = Math.max(0, m.tank - a * POR_M2); if (m.tank < 0.01) m.tank = 0; n += a; } // fuera de la calle también pinta, y gasta
+  if (n && Math.random() < 0.3) { puff(w.x, w.y - 0.5, w.z, 1, '#e8ecef', { size: 0.35, spread: 4, speed: 0.5, vy: 1.2, g: -1, life: 1.2 }); if (Math.random() < 0.3) audio.hiss(0.2, 500, 0.1); }
   if (n && calle.asf > 0.9 && calle.asf < 1) { for (let k = 0; k < TOT; k++) if (!st[k]) st[k] = 1; todo(); contar(); audio.good(); hooks.avisar('¡Calle asfaltada! Ahora hay que alisarla'); }
 };
 hooks.rodillo = (m) => {
@@ -91,7 +92,10 @@ export function ayuda(go, on, at) {
     if (vo.load < 1.5 || (enPlanta && vo.load < 7.9)) return go(vo, enPlanta ? { text: 'Esperá: se está cargando el asfalto', at: null } : { text: 'Cargá asfalto en la planta', at: { ...PLANTA, y: 10 } });
     return go(vo, { text: 'Acercá la cola del camión a la tolva de la asfaltadora', at: B });
   }
-  if (!as.plancha) return go(as, { text: 'Hacé clic para bajar la parte de atrás y asfaltar', at: at(as, 5) });
   as.body.pointToLocalFrame(v, loc); if (loc.z > 0 && loc.z < 9 && Math.abs(loc.x) < 3) return go(vo, { text: 'Adelantá el camión para dejarle lugar a la asfaltadora', at: { x: v.x + Math.sin(heading(as.body)) * 9, y: 5, z: v.z + Math.cos(heading(as.body)) * 9 } });
-  return go(as, { text: 'Avanzá despacio por la calle marcada', at: falta(0, a.x) });
+  // Fuera de la calle también gasta: recién se baja la parte de atrás cuando llega a lo que falta asfaltar
+  const w = as.body.pointToWorldFrame(new C.Vec3(0, 0, -3), new C.Vec3()), q = falta(0, w.x), lejos = q && Math.hypot(w.x - q.x, Math.max(0, Math.abs(w.z) - 2)) > (as.plancha ? 4 : 2.5);
+  if (lejos) return go(as, as.plancha ? { text: 'Hacé clic para levantar la parte de atrás: acá gastás asfalto de más', at: at(as, 5) } : { text: 'Llevá la asfaltadora hasta la calle marcada', at: q });
+  if (!as.plancha) return go(as, { text: 'Hacé clic para bajar la parte de atrás y asfaltar', at: at(as, 5) });
+  return go(as, { text: 'Avanzá despacio por la calle marcada', at: q });
 }

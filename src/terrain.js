@@ -131,9 +131,11 @@ export class Terrain {
     this.relax(x, z, r + 2);
   }
   splat(x, z, r) { this.each(x, z, r, (k, vx, vz) => { if (Math.hypot(vx - x, vz - z) < r) this.cem[k] = Math.min(1, this.cem[k] + 0.25); }); }
-  asfaltar(x, z, yaw, hx, hz) { // mancha rectangular
+  asfaltar(x, z, yaw, hx, hz, max) { // mancha rectangular de hasta `max` metros cuadrados; devuelve lo que pintó de nuevo
+    let n = 0;
     const s = Math.sin(yaw), c = Math.cos(yaw);
-    this.each(x, z, hx + hz, (k, vx, vz) => { const a = vx - x, b = vz - z; if (Math.abs(a * c - b * s) < hx && Math.abs(a * s + b * c) < hz) this.asf[k] = 1; });
+    this.each(x, z, hx + hz, (k, vx, vz) => { const a = vx - x, b = vz - z; if (Math.abs(a * c - b * s) < hx && Math.abs(a * s + b * c) < hz && this.asf[k] < 1 && n * CELL < max) { this.asf[k] = 1; n++; } });
+    return n * CELL;
   }
   limpiarEscombros() { this.esc.fill(0); this.dirtyAll(); }
   limpiarAsfalto() { this.asf.fill(0); for (const k of this.fijo || []) this.asf[k] = 1; this.dirtyAll(); }
