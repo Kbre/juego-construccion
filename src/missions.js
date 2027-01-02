@@ -460,6 +460,7 @@ semi.pedido = () => {
   return m > 0 ? { kind: k, n: m, crear: k === 'puente' ? makeTramo : makeAntena } : null;
 };
 // ¿Queda algo por traer, ahora o más adelante? Lo muestra el semáforo del túnel
+semi.abre = () => calle.visible && !semi.pedido();
 semi.vuelve = () => !obra.done && !!(obra.def.escuela || semi.pedido() || (!wallsUp() && obra.techos.length + obra.extra.length) || (!techado() && obra.extra.length));
 semi.avisar = (e) => (e.isMachine && e.player ? e.player.say('¡Dejá pasar al camión!') : toastAll(`¡Hay algo en el camino del camión! Sacá ${nombre(e)}`));
 hooks.obraLista = () => obra.done; hooks.aCasa = casa;

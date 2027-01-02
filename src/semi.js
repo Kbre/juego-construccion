@@ -61,15 +61,15 @@ function baranda(largo) { // a lo largo de X, desde 0
 }
 
 /* ---------- Carril ---------- */
-const barandas = [];
+const barandas = [], chapas = []; let bajas = 0, antes = 0; // 0: levantadas, 1: escondidas en el piso
 export function armarCarril() {
   terrain.carril(X0 - 0.6, TZ, HON);
   const t = tunel(); t.position.set(TX, -HON, TZ); t.rotation.y = -Math.PI / 2; scene.add(t);
   const l = []; for (let x = 12; x < TX - 1; x += 3) for (const q of [-1, 1]) l.push(b0(1.4, 0.03, 0.14, '#ffffff', [x, -HON + 0.03, TZ + q * 2.05])); scene.add(part(l));
   const fija = (x, y, z, hx, hy, hz) => { const b = new C.Body({ type: C.Body.STATIC, mass: 0 }); b.addShape(new C.Box(new C.Vec3(hx, hy, hz))); b.position.set(x, y, z); world.addBody(b); return b; };
   const L = TX - X0;
-  for (const q of [-1, 1]) { const m = baranda(L); m.position.set(X0, 0, TZ + q * BORDE); scene.add(m); barandas.push(fija(X0 + L / 2, 0.45, TZ + q * BORDE, L / 2 + 0.1, 0.65, 0.16)); }
-  { const m = baranda(2 * BORDE); m.position.set(X0, 0, TZ + BORDE); m.rotation.y = Math.PI / 2; scene.add(m); barandas.push(fija(X0, 0.45, TZ, 0.16, 0.65, BORDE)); }
+  for (const q of [-1, 1]) { const m = baranda(L); m.position.set(X0, 0, TZ + q * BORDE); scene.add(m); chapas.push(m); barandas.push(fija(X0 + L / 2, 0.45, TZ + q * BORDE, L / 2 + 0.1, 0.65, 0.16)); }
+  { const m = baranda(2 * BORDE); m.position.set(X0, 0, TZ + BORDE); m.rotation.y = Math.PI / 2; scene.add(m); chapas.push(m); barandas.push(fija(X0, 0.45, TZ, 0.16, 0.65, BORDE)); }
   fija(TX + 0.6, 3.5, TZ, 0.6, 4.5, 7); luz(false);
 }
 function luz(verde) { semi.verde = verde; luces[0].color.set(verde ? '#5a2320' : '#ff4438'); luces[1].color.set(verde ? '#3dff7a' : '#2c5a3a'); }
@@ -81,7 +81,7 @@ mdl.root.rotation.y = Math.PI / 2; scene.add(mdl.root);
 const cuerpo = new C.Body({ type: C.Body.KINEMATIC, mass: 0 }); cuerpo.allowSleep = false;
 for (const [hx, hy, hz, y, z] of [[1.65, 0.22, 7.95, 0.33, -12], [1.25, 0.62, 2.4, 0.9, -1.9], [1.4, 1.42, 1.35, 1.7, 1.85], [1.3, 0.65, 0.35, 1.0, 3.5], [1.45, 0.55, 1.8, 0.65, -21.5]]) cuerpo.addShape(new C.Box(new C.Vec3(hx, hy, hz)), new C.Vec3(0, y, z));
 cuerpo.quaternion.setFromEuler(0, Math.PI / 2, 0); world.addBody(cuerpo);
-export const semi = { fase: 'afuera', x: LEJOS, v: 0, espera: 1.5, carga: [], traba: null, trabaT: 0, mira: 0, pedido: () => null, vuelve: () => false, avisar: () => {} };
+export const semi = { fase: 'afuera', x: LEJOS, v: 0, espera: 1.5, carga: [], traba: null, trabaT: 0, mira: 0, pedido: () => null, vuelve: () => false, abre: () => false, avisar: () => {} };
 const q0 = new C.Quaternion(), qT = new C.Quaternion().setFromEuler(0, Math.PI / 2, 0), qA = new C.Quaternion().setFromEuler(0, 0, -Math.PI / 2);
 // Cómo va cada cosa: [z, alto del centro, giro]. `arriba`: primero hay que sacar esa
 const FORMAS = {
@@ -131,7 +131,18 @@ export function correr(e) { // nadie lo saca: lo corremos nosotros, para que la 
   p.set(x, terrain.height(x, -5) + 1.6, -5); e.body.quaternion.set(0, 0, 0, 1); e.body.velocity.setZero(); e.body.angularVelocity.setZero(); e.body.aabbNeedsUpdate = true; e.body.wakeUp(); puff(x, 1.6, -5, 20, '#ffffff', { spread: 2 });
 }
 let pip = 0;
+// Cuando el camión ya no tiene que volver y hace falta lugar (al asfaltar el puente), las barandas bajan y se puede usar su calle para maniobrar
+function moverBarandas(dt) {
+  const libre = semi.fase === 'afuera' && semi.abre(), abrir = libre && (bajas > 0 || (antes += dt) > 3.5); if (!libre) antes = 0; // primero se lee el aviso de que el puente está armado
+  if (abrir ? bajas === 1 : bajas === 0) return;
+  // No suben con algo encima
+  if (!abrir && ents.some((e) => { if (!e.mass || e.fixed || e.montado === semi) return false; const p = e.body.position, r = e.body.boundingRadius; return p.y < 3 && p.x > X0 - r && Math.abs(p.z - TZ) < BORDE + r && Math.abs(p.z - TZ) > BORDE - r; })) return;
+  if (abrir && !bajas) { audio.clank(); hooks.avisar('Ya no viene el camión: podés usar su calle para dar la vuelta'); }
+  bajas = to(bajas, abrir ? 1 : 0, dt); for (const m of chapas) { m.position.y = -1.25 * bajas; m.visible = bajas < 1; }
+  for (const b of barandas) { b.position.y = 0.45 - 1.25 * bajas - (bajas === 1 ? 3 : 0); b.aabbNeedsUpdate = true; }
+}
 export function moverSemi(dt) {
+  moverBarandas(dt);
   const s = semi;
   s.carga = s.carga.filter((c) => !c.e.gone && c.e.montado === s);
   // Una máquina que cayó adentro del carril puede salir: para ella el guardarraíl no cuenta
