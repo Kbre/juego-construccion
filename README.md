@@ -19,10 +19,10 @@ Se eligen en un menú y se desbloquean al completar la anterior. El progreso que
 | 5 | Puente | Pilares, tres tramos, una calle para asfaltar y una prueba: cruzar con el camión cargado. Tiene una máquina propia, la asfaltadora (8): se baja la parte de atrás con el clic y se avanza. El asfalto se carga con el volcador en la planta y se descarga en su tolva; después se alisa con la aplanadora. |
 
 ## Una obra paso a paso
-1. Excavadora (2, mantener el clic hasta que la pala llegue abajo) y camión volcador (3): cargar tierra de la montaña y llevarla al cartel marrón.
-2. Topadora (1) y aplanadora (7): nivelar. Naranja = sobra tierra, azul = falta, verde = listo.
-3. Camión de cemento (4): cargar en el silo y llenar los bloques vacíos. Los trae de a cuatro un camión semi que sale del túnel marcha atrás y se va cuando lo vacían; se llenan arriba del camión. Cuando el camión no está, el semáforo del túnel queda en verde si va a volver con algo más y en rojo si ya trajo todo.
-4. Grúa torre (5) o móvil (6): apilar los bloques en los lugares verdes y poner el techo, que también llega en el semi, en piezas.
+1. Excavadora (1, mantener el clic hasta que la pala llegue abajo) y camión volcador (2): cargar tierra de la montaña y llevarla al cartel marrón.
+2. Topadora (3) y aplanadora (4): nivelar. Naranja = sobra tierra, azul = falta, verde = listo.
+3. Camión de cemento (5): cargar en el silo y llenar los bloques vacíos. Los trae de a cuatro un camión semi que sale del túnel marcha atrás y se va cuando lo vacían; se llenan arriba del camión. Cuando el camión no está, el semáforo del túnel queda en verde si va a volver con algo más y en rojo si ya trajo todo.
+4. Grúa torre (6) o móvil (7): apilar los bloques en los lugares verdes y poner el techo, que también llega en el semi, en piezas.
 
 Lo que se termina queda en la ciudad.
 

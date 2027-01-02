@@ -17,16 +17,20 @@ export const TABLERO = 1 << 21; // grupo del piso de los puentes
 const SIN = 2 | PESADO | 0b11111111000; // con esto el brazo no choca por el motor: lo resuelve empujar()
 export const TRUCK_CAP = 8, TANK = 4, SCOOP = 2;
 
+// En el orden en que se usan en la obra: de acá salen los números del menú y del teclado
 const DEF = [
-  { id: 'topadora', name: 'Topadora', model: Q.dozer, mass: 3000, ride: 0.95, speed: 7, acc: 8.5, turn: 1.3, tank: true, w: [[1.35, 1.8], [1.35, -1.8], [-1.35, 1.8], [-1.35, -1.8]],
-    boxes: [[1.7, 0.7, 2.05, 0, 0.9, 0], [0.85, 0.87, 0.87, 0, 2.63, -0.85], [2.3, 0.5, 0.2, 0, 1.05, 2.9], [0.6, 0.5, 1.1, 0, 1.6, 1.3]], top: 3.5, home: [7, 17, Math.PI], cam: [14, 0.55],
-    help: ['Clic: bajar / subir la pala', 'Avanzá para emparejar la tierra'] },
   { id: 'excavadora', name: 'Excavadora', model: Q.excavator, mass: 2600, ride: 0.95, speed: 6, acc: 5.5, turn: 1.3, tank: true, w: [[1.25, 1.7], [1.25, -1.7], [-1.25, 1.7], [-1.25, -1.7]],
     boxes: [[1.6, 0.4, 1.95, 0, 0.6, 0], [1.35, 0.75, 1.6, 0, 1.75, -0.3], [1.6, 0.3, 1.8, 0, 0.5, 0]], top: 3.2, home: [-4, 13.2, Math.PI], cam: [15, 0.55],
     help: ['Mantené clic: cavar · Clic: soltar', 'Rueda: brazo arriba y abajo'] },
   { id: 'volcador', name: 'Camión volcador', model: Q.dumper, mass: 2200, ride: 0.95, speed: 12, acc: 6, turn: 1.2, w: [[1.25, 2.2], [1.25, -2.5], [-1.25, 2.2], [-1.25, -2.5]],
     boxes: [[1.25, 0.4, 3.3, 0, 0.95, 0], [1.15, 0.9, 0.62, 0, 2.05, 1.92], [1.45, 0.1, 2.05, 0, 1.5, -1.05], [0.09, 0.65, 2.05, 1.4, 2.18, -1.05], [0.09, 0.65, 2.05, -1.4, 2.18, -1.05], [1.45, 0.8, 0.09, 0, 2.35, 0.85], [1.55, 0.35, 3.1, 0, 0.6, 0], [1.2, 0.75, 0.6, 0, 1.18, 3.03]], top: 3.4, home: [-11.5, 10.5, -Math.PI / 2], cam: [16, 0.5],
     help: ['Mantené clic: levantar la caja', 'La tierra cae por atrás'] },
+  { id: 'topadora', name: 'Topadora', model: Q.dozer, mass: 3000, ride: 0.95, speed: 7, acc: 8.5, turn: 1.3, tank: true, w: [[1.35, 1.8], [1.35, -1.8], [-1.35, 1.8], [-1.35, -1.8]],
+    boxes: [[1.7, 0.7, 2.05, 0, 0.9, 0], [0.85, 0.87, 0.87, 0, 2.63, -0.85], [2.3, 0.5, 0.2, 0, 1.05, 2.9], [0.6, 0.5, 1.1, 0, 1.6, 1.3]], top: 3.5, home: [7, 17, Math.PI], cam: [14, 0.55],
+    help: ['Clic: bajar / subir la pala', 'Avanzá para emparejar la tierra'] },
+  { id: 'aplanadora', name: 'Aplanadora', model: Q.roller, mass: 2800, ride: 0.95, speed: 7, acc: 5.5, turn: 1.2, w: [[1.2, 1.8], [1.05, -1.5], [-1.2, 1.8], [-1.05, -1.5]],
+    boxes: [[1.4, 0.5, 2.6, 0, 0.95, 0], [0.72, 0.5, 1.4, 0, 1.55, -1.65], [0.95, 0.95, 0.85, 0, 2.65, -0.72]], top: 3.6, home: [17, 13, -2.2], cam: [14, 0.55],
+    help: ['Pasá por arriba para alisar', 'Sirve para los últimos retoques'] },
   { id: 'cemento', name: 'Camión de cemento', model: Q.mixer, mass: 2300, ride: 0.95, speed: 11, acc: 5.5, turn: 1.2, w: [[1.25, 2.2], [1.25, -2.5], [-1.25, 2.2], [-1.25, -2.5]],
     boxes: [[1.25, 0.4, 3.3, 0, 0.95, 0], [1.15, 0.9, 0.62, 0, 2.05, 1.92], [1.2, 1.2, 2, 0, 2.7, -1], [1.55, 0.35, 3.1, 0, 0.6, 0], [1.2, 0.75, 0.6, 0, 1.18, 3.03]], top: 4.1, home: [41, 6, -Math.PI / 2], cam: [15, 0.6],
     help: ['Mantené clic: echar cemento', 'Cargá cemento junto al silo'] },
@@ -35,9 +39,6 @@ const DEF = [
   { id: 'grua', name: 'Grúa móvil', model: Q.crane, mass: 3600, ride: 0.95, speed: 9, acc: 4.8, turn: 1, w: [[1.35, 3], [1.35, -3.3], [-1.35, 3], [-1.35, -3.3]],
     boxes: [[1.45, 0.5, 4.1, 0, 1.05, 0], [1.1, 0.7, 1.6, 0, 2.3, -1.4], [1.35, 0.92, 0.68, 0, 1.33, 3.55], [1.65, 0.35, 3.8, 0, 0.6, 0]], top: 3, home: [-21, 24, -2], crane: true, minR: 5.5, maxR: 18, slew: 0.6, slewA: 0.7, reachV: 4.5, cam: [25, 0.55],
     help: ['Clic: agarrar / soltar', 'Rueda: gancho arriba y abajo', 'Frená para desplegar la pluma'] },
-  { id: 'aplanadora', name: 'Aplanadora', model: Q.roller, mass: 2800, ride: 0.95, speed: 7, acc: 5.5, turn: 1.2, w: [[1.2, 1.8], [1.05, -1.5], [-1.2, 1.8], [-1.05, -1.5]],
-    boxes: [[1.4, 0.5, 2.6, 0, 0.95, 0], [0.72, 0.5, 1.4, 0, 1.55, -1.65], [0.95, 0.95, 0.85, 0, 2.65, -0.72]], top: 3.6, home: [17, 13, -2.2], cam: [14, 0.55],
-    help: ['Pasá por arriba para alisar', 'Sirve para los últimos retoques'] },
   { id: 'asfaltadora', name: 'Asfaltadora', model: Q.paver, solo: true, mass: 3200, ride: 0.95, speed: 5.5, acc: 5, turn: 1, tank: true, w: [[1.1, 1.7], [1.1, -1.7], [-1.1, 1.7], [-1.1, -1.7]],
     boxes: [[1.45, 0.45, 2, 0, 0.9, 0], [1.15, 0.5, 0.95, 0, 1.65, -0.55], [1.2, 0.9, 0.85, 0, 3.15, -1.35], [1.65, 0.5, 0.9, 0, 1.2, 1.95], [1.6, 0.3, 0.45, 0, 1, -3]], top: 4.1, home: [-36, 0, Math.PI / 2], cam: [15, 0.6],
     help: ['Clic: bajar / subir la parte de atrás', 'Abajo y avanzando, asfalta'] },
