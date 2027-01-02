@@ -275,13 +275,14 @@ function updateAim(p) {
     if (!m.fixed) skip.push(byId.torre.body);
   }
   castAim(O, dir, skip, p.aim);
-  const sirve = (e) => e && !e.fixed && !e.slot && (e.root || e.listo || e.body.type === C.Body.DYNAMIC);
+  const sirve = (e) => e && !e.fixed && (!e.slot || e.listo) && (e.root || e.listo || e.body.type === C.Body.DYNAMIC);
   if (m.crane && !m.cargo && !sirve(p.aim.ent)) p.aim.ent = buscarFino(O, dir, p.aim) || p.aim.ent;
   // El lugar queda fijo aunque se levante lo que había ahí; solo se actualiza qué objeto hay
+  if (m.crane && !m.cargo) p.aim.ent = hooks.apunta(p.aim) || p.aim.ent;
   if (p.toque) { p.aim.x = p.toque.x; p.aim.z = p.toque.z; }
   else if (TACTIL && !p.keysAim) p.toque = { desde: O.clone(), hacia: dir.clone(), x: p.aim.x, z: p.aim.z };
   p.ring.visible = m.id !== 'topadora' && m.id !== 'volcador' && m.id !== 'aplanadora' && m.id !== 'asfaltadora';
-  const e = p.aim.ent, t = m.id === 'cemento' ? m.target : m.crane && !m.cargo && e && !e.fixed && !e.slot && (e.listo || e.body.type === C.Body.DYNAMIC) ? e : null;
+  const e = p.aim.ent, t = m.id === 'cemento' ? m.target : m.crane && !m.cargo && e && !e.fixed && (!e.slot || e.listo) && (e.listo || e.body.type === C.Body.DYNAMIC) ? e : null;
   // Aro verde y grande: desde acá la herramienta funciona sobre ese objeto
   p.ring.material.color.set(t ? '#3dff7c' : p.i ? '#38d0f2' : '#ffe14d'); p.ring.scale.setScalar(t ? 2.6 : 1);
   if (t) { const q = attachPoint(t, agarre); p.ring.position.set(q.x, Math.max(q.y, t.body.position.y) + 0.2, q.z); } // aunque esté acostado, marca de dónde lo agarra la grúa
@@ -361,12 +362,12 @@ function updateUI(dt) {
     const av = avisoRoto(m);
     if (av && av.propia) p.hintEl.textContent = av.yendo ? 'Reparando…' : `¡Está rota! Tocá ${tk} para repararla`; else if (av) p.hintEl.textContent += ` · ${tk}: reparar ${av.otra}`;
     let g = null;
-    if (m.id === 'excavadora') g = ['Pala', m.bucketLoad / SCOOP]; if (m.id === 'volcador') g = [m.asf ? 'Asfalto' : m.rub > m.load / 2 ? 'Escombros' : 'Tierra', m.load / TRUCK_CAP]; if (m.id === 'asfaltadora') g = ['Asfalto', m.tank / TOLVA]; if (m.id === 'cemento') g = ['Cemento', m.tank / TANK]; if (m.id === 'topadora') g = [m.blade ? 'Pala abajo' : 'Pala arriba', m.carried / 8];
-    const p2 = p.i === 1, soloTeclas = st.n === 2 && p !== delMouse(), key = m.id + st.n + st.mouse;
+    if (m.id === 'excavadora') g = ['Pala', m.bucketLoad / SCOOP]; if (m.id === 'volcador') g = [m.asf ? 'Asfalto' : m.rub > m.load / 2 ? 'Escombros' : 'Tierra', m.load / TRUCK_CAP]; if (m.id === 'asfaltadora') g = ['Asfalto', m.tank / TOLVA]; if (m.id === 'cemento') g = ['Cemento', m.tank / TANK]; if (m.crane && m.cargo && m.cargo.kind === 'tolva') g = ['Tolva', m.cargo.fill]; if (m.id === 'topadora') g = [m.blade ? 'Pala abajo' : 'Pala arriba', m.carried / 8];
+    const p2 = p.i === 1, soloTeclas = st.n === 2 && p !== delMouse(), key = m.id + st.n + st.mouse + !!g;
     if (p.infoKey !== key) {
       p.infoKey = key;
       if (!p2) document.body.classList.toggle('alza', !!m.crane || m.id === 'excavadora');
-      const hp = m.help.map((t) => (soloTeclas ? t.replace('Mantené clic', 'Mantené P').replace('Clic', 'P').replace('Rueda', p2 ? 'Re Pág y Av Pág' : 'R y F') : t));
+      const hp = (m.crane && g ? ['Mantené clic: echar cemento', ...m.help.slice(1)] : m.help).map((t) => (soloTeclas ? t.replace('Mantené clic', 'Mantené P').replace('Clic', 'P').replace('Rueda', p2 ? 'Re Pág y Av Pág' : 'R y F') : t));
       p.info.innerHTML = `<h3>${m.name}</h3>${g ? '<div class="gt"></div><div class="g"><i></i></div>' : ''}<div class="gt">Estado</div><div class="g es"><i></i></div><div class="ay">${hp.join('<br>')}<br>${soloTeclas && !m.fixed && (m.crane || m.limbs || m.id === 'cemento') ? HTMLK('I J K L') + ' apuntar<br>' : ''}${HTMLK(p2 ? 'Flechas' : 'WASD')} ${m.fixed ? 'mover el gancho' : 'manejar'}</div>`;
     }
     { const v = clamp(estado(m), 0, 1), q = p.info.querySelector('.es i'); q.style.width = v * 100 + '%'; q.style.background = color(v); }

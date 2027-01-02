@@ -374,9 +374,10 @@ function craneClick(m, aim, say) {
     return release(m);
   }
   if (m.auto) { m.auto = null; return; }
+  const af = (hooks.apunta && hooks.apunta(aim)) || aim.ent, na = hooks.noAgarra(af); if (na) { audio.bad(); return say(na); }
   let best = null, bd = 4;
   const ok = (e) => e !== m && !e.fixed && !e.carrier && (e.root || e.listo || e.body.type === C.Body.DYNAMIC); // listo: arriba del semi estacionado
-  if (aim.ent && ok(aim.ent)) best = aim.ent;
+  if (af && ok(af)) best = af;
   else for (const e of ents) if (ok(e)) { const d = Math.hypot(e.body.position.x - aim.x, e.body.position.z - aim.z); if (d < bd) { bd = d; best = e; } }
   if (!best) { audio.bad(); return say(aim.ent && aim.ent.viaja ? 'Esperá a que el camión termine de estacionar' : aim.ent && aim.ent.slot ? 'Ese bloque ya está pegado al edificio' : 'Apuntá a algo para agarrarlo'); }
   const d = Math.hypot(best.body.position.x - m.body.position.x, best.body.position.z - m.body.position.z);
@@ -674,7 +675,7 @@ function mixCement(m, aim, inp, dt, say) {
   let land = null, target = null;
   if (aim) {
     let ax = aim.x, az = aim.z;
-    for (const e of ents) if (e.kind === 'bloque' && !e.filled && !e.viaja) {
+    for (const e of ents) if ((e.kind === 'bloque' && !e.filled && !e.viaja) || hooks.cargable(e)) {
       const bp = e.body.position;
       if (Math.hypot(bp.x - ax, bp.z - az) < 2.6 && e.body.quaternion.vmult(C.Vec3.UNIT_Y).y > 0.8) { target = e; ax = bp.x; az = bp.z; }
     }
@@ -692,11 +693,12 @@ function mixCement(m, aim, inp, dt, say) {
   m.pouring = false; m.target = target;
   if (inp && inp.hold && land) {
     if (m.tank <= 0) { if (inp.click) { audio.bad(); say('Sin cemento: acercate al silo'); } return; }
+    if (target && target.kind === 'tolva' && target.fill >= 1) { if (inp.click) { audio.bad(); say('La tolva ya está llena: llevala con la grúa'); } return; }
     m.pouring = true;
     const e = p.chute.localToWorld(new THREE.Vector3(0, 0, 1)), T = 0.45;
     puff(e.x, e.y, e.z, 2, '#c4cbd1', { size: 0.24, spread: 0.3, speed: 0.4, life: 0.5, vx: (land.x - e.x) / T, vz: (land.z - e.z) / T, vy: 0.5 });
     if (Math.random() < 0.15) audio.pour();
-    if (target) { const a = Math.min(m.tank, dt * 0.32); m.tank -= a; hooks.fill(target, a); }
+    if (target) { const a = Math.min(m.tank, dt * 0.32); if (target.kind === 'tolva') { const [v, t] = hooks.cargar(target, a); m.tank -= v; if (t) say(t); } else { m.tank -= a; hooks.fill(target, a); } }
     else { m.tank = Math.max(0, m.tank - dt * 0.2); if (Math.random() < 0.15) terrain.splat(land.x, land.z, 1.1); }
   }
 }
@@ -711,6 +713,7 @@ export function preStep() {
     l.b.quaternion.copy(l.q); l.b.aabbNeedsUpdate = true;
     l.b.collisionFilterMask = m.cargo || m.rota || m.fold > 0.05 || m.volc ? 0 : ~SIN; // con carga, que no se enganche con lo que cuelga
   }
+  hooks.guiar && hooks.guiar();
   const e = byId.excavadora, a = e.arm, t = e.tool; a.collisionFilterMask = e.rota ? 0 : ~SIN;
   a.velocity.set(clamp((t.x - a.position.x) / DT, -14, 14), clamp((t.y - 0.4 - a.position.y) / DT, -14, 14), clamp((t.z - a.position.z) / DT, -14, 14));
 }
@@ -743,7 +746,7 @@ export function updateMachine(m, player, dt) {
     const quiet = (player || m.cargo || m.fold < 0.5) && !m.volc && !m.input.t && !m.input.s && Math.abs(m.v) < 0.5 && !m.carrier && (m.ground >= 2 || m.bodyGround) && m.body.quaternion.vmult(C.Vec3.UNIT_Y).y > 0.8; // alcanza con dos ruedas: en terreno desparejo alguna queda en el aire
     m.legs = to(m.legs || 0, quiet ? 1 : 0, (quiet ? 0.9 : 1.8) * dt); if (m.legs !== m.legs0) p.outrig((m.legs0 = m.legs));
   }
-  if (m.crane) { if (inp && inp.click) craneClick(m, aim, say); crane(m, aim, inp, dt); }
+  if (m.crane) { const c = inp && m.cargo && (inp.click || (inp.hold && m.abriendo)), ab = c && hooks.compuerta(m.cargo, inp.click, say); m.abriendo = !!ab; /* la tolva se abre manteniendo el clic */ if (inp && inp.click && !ab) craneClick(m, aim, say); crane(m, aim, inp, dt); }
   if (p.hyd && !m.fixed) M.updateHyd(p);
   if (m.id === 'topadora') m.pend = m.pend || (inp && inp.click);
   if (m.v < -1 && !m.fixed && inp) { m.beepT = (m.beepT || 0) - dt; if (m.beepT <= 0) { m.beepT = 0.7; audio.beep(); } }

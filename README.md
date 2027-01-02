@@ -15,7 +15,7 @@ Se eligen en un menú y se desbloquean al completar la anterior. El progreso que
 | 1 | Casita | La obra básica completa. |
 | 2 | Escuela | Primero hay que sacar tres árboles y un auto viejo con una grúa. |
 | 3 | Castillo | Hay que demoler un edificio con la bola y llevar los escombros en el camión. |
-| 4 | Rascacielos | El viento mueve la carga: conviene soltar cuando se calma. Al final va una antena. |
+| 4 | Rascacielos | No lleva bloques: se hace piso por piso con un molde. La grúa une las dos mitades que trae el semi; el camión llena la tolva, y la grúa la lleva arriba del molde y la abre manteniendo el clic (dos tolvas por piso). El cemento se seca en 5 segundos, la grúa sube el molde y aparece el piso hecho. Después del cuarto se baja el molde al suelo y van el techo y la antena. El viento mueve la carga. |
 | 5 | Puente | Pilares, tres tramos, una calle para asfaltar y una prueba: cruzar con el camión cargado. Tiene una máquina propia, la asfaltadora (8): se baja la parte de atrás con el clic y se avanza. El asfalto se carga con el volcador en la planta y se descarga en su tolva; después se alisa con la aplanadora. |
 
 ## Una obra paso a paso

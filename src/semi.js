@@ -89,9 +89,10 @@ const FORMAS = {
   puente: [[-8.0, PISO + 0.33, qT], [-14.9, PISO + 0.33, qT, 2], [-14.9, PISO + 1.75, qT]], // el tercero, apoyado en las barandas del de abajo
   techo: LUG.map((z) => [z, PISO + 0.66, q0]),
   mitad: [[-8.1, PISO + 0.66, qT], [-15.4, PISO + 0.66, qT]],
+  medio: [[-8, PISO + 1.41, qT], [-15.7, PISO + 1.41, qT]], // las mitades del molde
   antena: [[-12.5, PISO + 0.95, qA]],
 };
-const lugar = (c, p) => p.set(semi.x + c.f[0], c.f[1] - HON, TZ);
+const lugar = (c, p) => p.set(semi.x + c.f[0], c.f[1] - HON, TZ + (c.e.dz || 0));
 function acomodar() {
   mdl.root.position.set(semi.x, -HON, TZ); mdl.root.visible = semi.fase !== 'afuera';
   cuerpo.position.set(semi.x, -HON, TZ); cuerpo.aabbNeedsUpdate = true;
