@@ -73,7 +73,7 @@ function makeTecho(p, x, y, z) {
     contacts: [...sobre([L[0][0], L[0][1], 0, 0]), ...L.flatMap(sobre)] });
 }
 function makeAntena(x, y, z) {
-  return addEntity({ kind: 'antena', mass: 300, mesh: M.antena(), pos: [x, y, z], attachY: 4.1, angDamp: 0.5, shapes: [boxShape(0.75, 0.13, 0.75, [0, -1.27, 0]), boxShape(0.12, 2.6, 0.12, [0, 1.3, 0])], contacts: [...boxCorners(0.85, 0.05, 0.85, -1.35), { p: new C.Vec3(0, 4, 0), r: 0.2 }] });
+  return addEntity({ kind: 'antena', fino: [-1.3, 4.1], mass: 300, mesh: M.antena(), pos: [x, y, z], attachY: 4.1, angDamp: 0.5, shapes: [boxShape(0.75, 0.13, 0.75, [0, -1.27, 0]), boxShape(0.12, 2.6, 0.12, [0, 1.3, 0])], contacts: [...boxCorners(0.85, 0.05, 0.85, -1.35), { p: new C.Vec3(0, 4, 0), r: 0.2 }] });
 }
 function makeTramo(x, y, z) {
   const piso = boxShape(M.TR.l / 2, 0.25, M.TR.w / 2); piso.shape.collisionFilterGroup = TABLERO;

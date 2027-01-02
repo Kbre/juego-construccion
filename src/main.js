@@ -157,6 +157,17 @@ if (TACTIL) {
 cv.addEventListener('wheel', (e) => { e.preventDefault(); mouse.wheel -= Math.sign(e.deltaY); }, { passive: false });
 const ax = (a, b) => (down.has(a) ? 1 : 0) - (down.has(b) ? 1 : 0), any = (...k) => k.some((c) => down.has(c)), hits = (...k) => k.some((c) => hit.has(c));
 // Apuntar con I J K L: mueve un punto alrededor de la máquina
+// Las cosas finas (la antena) se eligen apuntando cerca: no hace falta acertarles justo. fino = [abajo, arriba] a lo largo de la pieza
+const fp = new C.Vec3(), CERCA = 1.5;
+function buscarFino(o, d, aim) {
+  const largo = Math.hypot(aim.x - o.x, aim.y - o.y, aim.z - o.z) + 3; let mejor = null, md = CERCA;
+  for (const e of ents) if (e.fino && !e.slot && !e.carrier) for (let i = 0; i <= 8; i++) {
+    e.body.pointToWorldFrame(fp.set(0, e.fino[0] + ((e.fino[1] - e.fino[0]) * i) / 8, 0), fp);
+    const x = fp.x - o.x, y = fp.y - o.y, z = fp.z - o.z, t = x * d.x + y * d.y + z * d.z, q = Math.hypot(x - d.x * t, y - d.y * t, z - d.z * t);
+    if (t > 0 && t < largo && q < md) { md = q; mejor = e; }
+  }
+  return mejor;
+}
 function aPuntoDeTeclas(p) { const o = p.m.body.position; p.keysAim = true; p.off = { x: p.aim.x - o.x, z: p.aim.z - o.z }; }
 function apuntarConTeclas(p, dt) {
   const x = ax('KeyJ', 'KeyL'), z = ax('KeyI', 'KeyK');
@@ -264,6 +275,8 @@ function updateAim(p) {
     if (!m.fixed) skip.push(byId.torre.body);
   }
   castAim(O, dir, skip, p.aim);
+  const sirve = (e) => e && !e.fixed && !e.slot && (e.root || e.listo || e.body.type === C.Body.DYNAMIC);
+  if (m.crane && !m.cargo && !sirve(p.aim.ent)) p.aim.ent = buscarFino(O, dir, p.aim) || p.aim.ent;
   // El lugar queda fijo aunque se levante lo que había ahí; solo se actualiza qué objeto hay
   if (p.toque) { p.aim.x = p.toque.x; p.aim.z = p.toque.z; }
   else if (TACTIL && !p.keysAim) p.toque = { desde: O.clone(), hacia: dir.clone(), x: p.aim.x, z: p.aim.z };
