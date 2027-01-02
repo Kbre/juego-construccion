@@ -12,8 +12,8 @@ const level=()=>{take(3);const d=J.byId.topadora;let T=0,flip=0;for(let r=0;r<3;
 return{J,p,run,aim,click,goTo,take,level}})();
 bot.cement=()=>{const {J,p,run,aim,goTo,take}=bot,ce=J.byId.cemento,L=[];take(5);
 const near=(b)=>Math.hypot(b.position.x-ce.body.position.x,b.position.z-ce.body.position.z);
-goTo(28,6,20,false,3);run(4);goTo(20,8,10,true);goTo(37,-2,20);goTo(34,-5.5,12);
-for(const x of [29,24,19]){goTo(x,-5.5,12,false,1);for(const e of J.ents.filter(e=>e.kind=='bloque'&&!e.filled&&near(e.body)<12)){aim(e.body.position.x,e.body.position.z);run(1.3);if(ce.target===e){J.down.add('KeyP');for(let i=0;i<10&&!e.filled;i++)run(.5);J.down.delete('KeyP')}L.push([x,+e.fill.toFixed(2)])}}
+goTo(28,6,20,false,3);run(4);goTo(20,8,10,true);goTo(38,-9,20);goTo(34,-12.5,12);
+for(const x of [30,25,20]){goTo(x,-12.5,12,false,1);for(const e of J.ents.filter(e=>e.kind=='bloque'&&!e.filled&&near(e.body)<12)){aim(e.body.position.x,e.body.position.z);run(1.3);if(ce.target===e){J.down.add('KeyP');for(let i=0;i<10&&!e.filled;i++)run(.5);J.down.delete('KeyP')}L.push([x,+e.fill.toFixed(2)])}}
 return{L,tank:ce.tank,at:[ce.body.position.x,ce.body.position.z],b:J.ents.filter(e=>e.kind=='bloque').map(e=>[+e.body.position.x.toFixed(1),+e.body.position.z.toFixed(1),e.filled])}};
 bot.paso=(id)=>(bot.J.steps().find(s=>s.id==id)||{p:1}).p;
 bot.stack=()=>{const {J,p,run,aim,click,take}=bot,t=J.byId.torre,L=[];take(6);

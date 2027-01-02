@@ -11,7 +11,7 @@ import { proxima, usa, TOTAL } from './turnos.js';
 import { piezas, modeloTecho, almena } from './techos.js';
 import { SITE } from './terrain.js';
 import { audio } from './audio.js';
-import { semi, moverSemi, reiniciarSemi, armarCarril, volverAlSemi, correr } from './semi.js';
+import { semi, moverSemi, reiniciarSemi, armarCarril, volverAlSemi, correr, CARRIL } from './semi.js';
 import { mol, molde, conMolde, iniciarMolde, moverMolde, makePiso, pisoSlots, lugares, lugaresMolde, pedidoMolde, apoyado, levantado, soltado, puesto, pasosMolde, ayudaMolde } from './molde.js';
 
 const { B, BH } = M;
@@ -460,7 +460,6 @@ semi.pedido = () => {
   return m > 0 ? { kind: k, n: m, crear: k === 'puente' ? makeTramo : makeAntena } : null;
 };
 // ¿Queda algo por traer, ahora o más adelante? Lo muestra el semáforo del túnel
-semi.abre = () => calle.visible && !semi.pedido();
 semi.vuelve = () => !obra.done && !!(obra.def.escuela || semi.pedido() || (!wallsUp() && obra.techos.length + obra.extra.length) || (!techado() && obra.extra.length));
 semi.avisar = (e) => (e.isMachine && e.player ? e.player.say('¡Dejá pasar al camión!') : toastAll(`¡Hay algo en el camino del camión! Sacá ${nombre(e)}`));
 hooks.obraLista = () => obra.done; hooks.aCasa = casa;
@@ -492,7 +491,7 @@ export function steps(i = 0) {
 export function hint(cur) {
   // De a dos, cuando la máquina que hace falta la tiene el otro
   const delOtro = (m) => (obra.def.molde && cur[0] === byId.cemento && byId.cemento.tank < 3.5 ? { text: 'Mientras tanto, cargá cemento junto al silo', at: { ...MIX, y: 4 } } : { text: `Ahora le toca al otro, con ${nombre(m)}`, at: null });
-  const at = (e, up = 4) => ({ x: e.body.position.x, y: e.body.position.y + up, z: e.body.position.z }), alGancho = (e) => { const p = attachPoint(e, new C.Vec3()); return { x: p.x, y: Math.max(p.y, e.body.position.y) + 1, z: p.z }; }, alSemi = () => ({ x: Math.min(53, semi.x), y: 6, z: -13 });
+  const at = (e, up = 4) => ({ x: e.body.position.x, y: e.body.position.y + up, z: e.body.position.z }), alGancho = (e) => { const p = attachPoint(e, new C.Vec3()); return { x: p.x, y: Math.max(p.y, e.body.position.y) + 1, z: p.z }; }, alSemi = () => ({ x: Math.min(53, semi.x), y: 6, z: CARRIL.z });
   const on = (m) => cur.includes(m), go = (m, then) => (on(m) ? then : m.player ? delOtro(m) : { text: `Subite a: ${m.name} (tecla ${m.num})`, at: m.fixed ? { x: m.body.position.x, y: 5, z: m.body.position.z } : at(m) });
   const { excavadora: ex, volcador: vo, topadora: to, cemento: ce, torre } = byId;
   if (obra.done) return { text: '¡Misión cumplida! Jugá libre o elegí otra', at: null };
@@ -568,7 +567,7 @@ export function buildScenery() {
   for (let i = 0; i < 6; i++) add('barril', 39 + (i % 3) * 1.4, 33 + (i > 2 ? 1.4 : 0), { ...cube(0.48, 0.7, 0.48), mass: 45 });
   for (let i = 0; i < 3; i++) add('tubo', 4 + i * 2, 27, { ...cube(0.52, 0.55, 2), mass: 900 });
   [[-9.5, 14], [-7, 17], [9.5, 11], [24, 1], [32, 1], [-22, 4], [-22, 16]].forEach(([x, z]) => add('cono', x, z, { ...cube(0.38, 0.5, 0.38), mass: 8 }));
-  const T = [[-48, 0], [-47, 14], [-45, 28], [-38, 38], [-20, 42], [-6, 40], [10, 43], [22, 45], [40, 44], [48, 30], [47, 14], [46, 0], [47, -22], [44, -30], [-49, -14], [-49, -36], [0, 34], [-30, 30], [50, -49]];
+  const T = [[-48, 0], [-47, 14], [-45, 28], [-38, 38], [-20, 42], [-6, 40], [10, 43], [22, 45], [40, 44], [48, 30], [47, 14], [46, 0], [47, -9], [44, -30], [-49, -14], [-49, -36], [0, 34], [-30, 30], [50, -49]];
   T.forEach(([x, z]) => { terrain.lockArea(x, z, 1, 1); plant(arbol(x, z), 17, true); });
   function arbol(x, z) { return add('arbol', x, z, { y: 2.55, shapes: [boxShape(0.35, 1.2, 0.35, [0, -1.35, 0]), { shape: new C.Sphere(1.3), at: [0, 0.4, 0] }], contacts: [...boxCorners(0.6, 0.1, 0.6, -2.45), { p: new C.Vec3(0, 0.6, 0), r: 1.4 }], mass: 800, top: 1.5 }); }
 }
