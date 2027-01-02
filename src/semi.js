@@ -33,19 +33,31 @@ function modelo() {
   part(l, g); const w2 = wheels(g, 0.44, 0.5, [-20.6, -21.6, -22.6].flatMap((z) => [[1.25, z], [-1.25, z]]));
   return { root, ruedas: [...w.map((o) => [o, 0.72]), ...w2.map((o) => [o, 0.44])] };
 }
+// El cerro arranca pegado al muro y baja hacia los costados y hacia atrás; el muro tiene la misma curva, un poco más alta
+const ANCHO = 11, LARGO = 17, curva = (r2) => Math.pow(Math.max(0, 1 - r2), 1.3), borde = (x) => 9.6 * curva((x / ANCHO) ** 2);
+function cerro() {
+  const N = 8, K = 20, v = [], ix = [];
+  for (let i = 0; i <= N; i++) for (let k = 0; k <= K; k++) { const r = i / N, a = (k / K) * Math.PI; v.push(Math.cos(a) * r * (ANCHO - 0.2), 9.25 * curva(r * r), -1.1 - Math.sin(a) * r * LARGO); }
+  for (let i = 0; i < N; i++) for (let k = 0; k < K; k++) { const a = i * (K + 1) + k, b = a + K + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshPhongMaterial({ color: '#74c455', shininess: 5 })); m.receiveShadow = m.castShadow = true; return m;
+}
 function tunel() { // boca hacia +Z, piso en y = 0
   const g = new THREE.Group(), s = new THREE.Shape(), h = new THREE.Path(), R = 2.9, A = 4.5; // entra justo la torre del castillo
-  s.moveTo(-7, 0); s.lineTo(-7, 6.2); s.quadraticCurveTo(-4.6, 9.6, 0, 9.6); s.quadraticCurveTo(4.6, 9.6, 7, 6.2); s.lineTo(7, 0);
+  s.moveTo(-ANCHO, 0); for (let i = -15; i <= 16; i++) s.lineTo((i / 16) * ANCHO, borde((i / 16) * ANCHO));
   h.moveTo(R, 0); h.lineTo(R, A); h.absarc(0, A, R, 0, Math.PI, false); h.lineTo(-R, 0); s.holes.push(h); // al revés que el contorno: si no, no se dibuja la pared de adentro y se ve el pasto
   const l = [paint(new THREE.ExtrudeGeometry(s, { depth: 1.2, bevelEnabled: false, curveSegments: 20 }), '#b7aea2', [0, 0, -1.2])];
   for (let i = 0; i <= 12; i++) { const a = (i / 12) * Math.PI, c = i % 2 ? '#8f877c' : '#a39a8e'; l.push(box(0.75, 0.72, 0.5, i === 6 ? HAZ : c, [Math.cos(a) * (R + 0.35), A + Math.sin(a) * (R + 0.35), 0.1], [0, 0, a], 0.07)); }
   for (const q of [-1, 1]) for (let i = 0; i < 6; i++) l.push(box(0.8, 0.68, 0.5, i % 2 ? '#a39a8e' : '#8f877c', [q * (R + 0.35), 0.34 + i * 0.7, 0.1], undefined, 0.07));
-  for (const [x, y] of [[-5.4, 1], [-4.9, 3.2], [5.3, 1.6], [5.0, 3.9], [-3.6, 8], [3.7, 7.9], [-5.9, 2.3], [5.9, 2.9]]) l.push(box(1.1, 0.5, 0.12, '#a89f93', [x, y, 0.02], undefined, 0));
+  for (const [x, y] of [[-5.4, 1], [-4.9, 3.2], [5.3, 1.6], [5.0, 3.9], [-3.3, 7.7], [3.4, 7.6], [-6.6, 2.1], [6.5, 2.9], [-8.1, 1.1], [8, 1.5]]) l.push(box(1.1, 0.5, 0.12, '#a89f93', [x, y, 0.02], undefined, 0));
   l.push(b0(2 * R, 0.04, 14, '#6d6a66', [0, 0.02, -7]));
   g.add(part(l));
   const neg = new THREE.MeshBasicMaterial({ color: '#17151c', side: THREE.DoubleSide }), tubo = new THREE.Shape(); tubo.moveTo(-R, 0); tubo.lineTo(-R, A); tubo.absarc(0, A, R, Math.PI, 0, true); tubo.lineTo(R, 0);
   const f = new THREE.Mesh(new THREE.ShapeGeometry(tubo, 20), neg); f.position.z = -1.1; g.add(f);
-  const loma = new THREE.Mesh(new THREE.SphereGeometry(1, 30, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshPhongMaterial({ color: '#74c455', shininess: 5 })); loma.scale.set(13, 10.2, 8); loma.position.set(0, -0.1, -9.7); loma.receiveShadow = loma.castShadow = true; g.add(loma);
+  g.add(cerro());
+  const l2 = []; // remate de piedra sobre el muro
+  for (let i = -6; i < 6; i++) { const x0 = (i / 6) * 10.4, x1 = ((i + 1) / 6) * 10.4, y0 = borde(x0), y1 = borde(x1); l2.push(box(Math.hypot(x1 - x0, y1 - y0) + 0.1, 0.34, 1.6, i % 2 ? '#cfc7bb' : '#c4bbae', [(x0 + x1) / 2, (y0 + y1) / 2 + 0.08, -0.6], [0, 0, Math.atan2(y1 - y0, x1 - x0)], 0.07)); }
+  g.add(part(l2));
   g.add(part([cyl(0.13, 0.13, 3.6, DARK, [4.6, 1.8, 2.2]), box(0.8, 1.7, 0.5, DARK, [4.6, 4.2, 2.2], undefined, 0.1), ]));
   const luz = (y) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.27, 14, 10), new THREE.MeshBasicMaterial()); m.position.set(4.6, y, 2.42); g.add(m); return m.material; };
   luces.push(luz(4.6), luz(3.85));
@@ -70,7 +82,7 @@ export function armarCarril() {
   const L = TX - X0;
   for (const q of [-1, 1]) { const m = baranda(L); m.position.set(X0, 0, TZ + q * BORDE); scene.add(m); barandas.push(fija(X0 + L / 2, 0.45, TZ + q * BORDE, L / 2 + 0.1, 0.65, 0.16)); }
   { const m = baranda(2 * BORDE); m.position.set(X0, 0, TZ + BORDE); m.rotation.y = Math.PI / 2; scene.add(m); barandas.push(fija(X0, 0.45, TZ, 0.16, 0.65, BORDE)); }
-  fija(TX + 0.6, 3.5, TZ, 0.6, 4.5, 7); luz(false);
+  fija(TX + 0.6, 3.5, TZ, 0.6, 4.5, 7); fija(TX + 0.6, 0.5, TZ, 0.6, 1.5, 9.8); luz(false);
 }
 function luz(verde) { semi.verde = verde; luces[0].color.set(verde ? '#5a2320' : '#ff4438'); luces[1].color.set(verde ? '#3dff7a' : '#2c5a3a'); }
 
