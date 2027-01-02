@@ -35,20 +35,19 @@ export class Terrain {
         Math.hypot(x + 30, z - 10) - 7, Math.hypot(x + 30, z + 24) - 9);
       this.dirt[k] = 1 - smooth(0, 5, d + Math.sin(x * 0.9) + Math.cos(z * 1.1));
     }
-    const idx = new Uint32Array(N * N * 6);
-    let p = 0;
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      const a = j * W + i, b = a + 1, c = a + W, d = c + 1;
-      idx[p++] = a; idx[p++] = c; idx[p++] = b; idx[p++] = b; idx[p++] = c; idx[p++] = d;
-    }
     const g = (this.geo = new THREE.BufferGeometry());
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(this.nor, 3));
     g.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
-    g.setIndex(new THREE.BufferAttribute(idx, 1));
-    this.mesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }));
-    this.mesh.receiveShadow = true;
-    this.mesh.frustumCulled = false;
+    // En cuadros que comparten los mismos puntos: así no se dibuja lo que queda fuera de la pantalla
+    const mt = new THREE.MeshLambertMaterial({ vertexColors: true }), Q = N / 8; this.mesh = new THREE.Group();
+    for (let v = 0; v < 8; v++) for (let u = 0; u < 8; u++) {
+      const idx = new Uint32Array(Q * Q * 6), q = new THREE.BufferGeometry(); let p = 0;
+      for (let j = v * Q; j < (v + 1) * Q; j++) for (let i = u * Q; i < (u + 1) * Q; i++) { const a = j * W + i, b = a + 1, c = a + W, d = c + 1; idx[p++] = a; idx[p++] = c; idx[p++] = b; idx[p++] = b; idx[p++] = c; idx[p++] = d; }
+      for (const k of ['position', 'normal', 'color']) q.setAttribute(k, g.attributes[k]);
+      q.setIndex(new THREE.BufferAttribute(idx, 1)); q.boundingSphere = new THREE.Sphere(new THREE.Vector3((u + 0.5) * Q * S - HALF, 2, (v + 0.5) * Q * S - HALF), Q * S * 0.71 + 8);
+      const m = new THREE.Mesh(q, mt); m.receiveShadow = true; this.mesh.add(m);
+    }
     this.dirtyAll();
   }
   baseHeight(x, z) {

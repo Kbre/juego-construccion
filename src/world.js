@@ -44,13 +44,15 @@ export function puff(x, y, z, n, color, o = {}) {
   pMesh.instanceColor.needsUpdate = true;
 }
 export function updateParticles(dt) {
+  let hay = 0;
   parts.forEach((p, i) => {
     if (p.t > 0) { p.t -= dt; p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; }
     dummy.position.set(p.x, p.y, p.z);
     dummy.scale.setScalar(p.t > 0 ? p.s * Math.min(1, (p.t / p.life) * 2) : 0);
     dummy.updateMatrix();
-    pMesh.setMatrixAt(i, dummy.matrix);
+    pMesh.setMatrixAt(i, dummy.matrix); if (p.t > 0) hay = i + 1;
   });
+  pMesh.count = hay; // las apagadas no se dibujan
   pMesh.instanceMatrix.needsUpdate = true;
 }
 export const CONFETI = ['#ff5b8a', '#ffd21f', '#35b56a', '#2f9be8', '#b46cf0'];

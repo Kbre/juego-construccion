@@ -6,11 +6,12 @@ import { obra, startObra, jugarObra, leccion, ocupada, alumnos, progreso, ULTIMA
 import { calle } from './calle.js';
 import { audio } from './audio.js';
 import { updateHyd } from './models.js';
-import { sortear, moverNubes } from './horizonte.js';
+import { sortear, moverNubes, fondo } from './horizonte.js';
+import { sinPlaca, recordado, recordar, conSimples } from './liviano.js';
 import { TACTIL, conDedo, iniciarTactil, pantallaCompleta } from './tactil.js';
 
 const $ = (q) => document.querySelector(q), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: !(sinPlaca || recordado), powerPreference: 'high-performance' });
 document.body.prepend(renderer.domElement);
 const cv = renderer.domElement;
 renderer.shadowMap.enabled = true; renderer.localClippingEnabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -22,10 +23,10 @@ Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, n
 sun.position.set(35, 70, 30); scene.add(sun, sun.target);
 
 /* ---------- Calidad ---------- */
-const Q = { mode: 'auto', lv: 2 };
+const Q = { mode: 'auto', lv: sinPlaca || recordado ? 0 : 3 }; // 0 mínimos, 1 bajos, 2 medios, 3 altos
 function applyQ() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, [0.8, 1, 1.25][Q.lv]));
-  const sh = Q.lv > 0;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, [0.5, 0.8, 1, 1.25][Q.lv]));
+  const sh = Q.lv > 1;
   if (sun.castShadow !== sh) sun.castShadow = sh;
   resize(); if (st.started) render(); // cambiar el tamaño borra la imagen: sin esto parpadea
 }
@@ -35,9 +36,12 @@ function resize() { vw = innerWidth || 1280; vh = innerHeight || 720; renderer.s
 /* ---------- Jugadores ---------- */
 const st = { started: false, paused: true, n: 1, moon: false, mouse: 1 }; // mouse: de a dos, qué jugador lo usa (1 = el de la derecha)
 try { if (localStorage.getItem('mouse') === '0') st.mouse = 0; } catch { /* sin guardado */ }
+try { st.vista = localStorage.getItem('vista') === '1' ? 1 : 0; } catch { st.vista = 0; } // 1: desde arriba, en diagonal, como en los juegos de estrategia
+const CUARTO = Math.PI / 2, diagonal = (y) => (Math.round(y / CUARTO - 0.5) + 0.5) * CUARTO;
 class Player {
+  get cam() { return st.vista ? this.orto : this.pers; }
   constructor(i) {
-    this.i = i; this.cam = new THREE.PerspectiveCamera(50, 1, 0.3, 380); this.yaw = 0; this.pitch = 0.55; this.zoom = 1; this.manual = 0;
+    this.i = i; this.pers = new THREE.PerspectiveCamera(50, 1, 0.3, 380); this.orto = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 420); this.giro = CUARTO * 1.5; this.yaw = 0; this.pitch = 0.55; this.zoom = 1; this.manual = 0;
     this.focus = new THREE.Vector3(); this.aim = { x: 0, y: 0, z: 0, ent: null }; this.off = { x: 0, z: 6 }; this.keysAim = false;
     this.inp = { t: 0, s: 0, lift: 0, hold: false, click: false, turbo: false };
     this.el = $('.p' + (i + 1)); this.hintEl = this.el.querySelector('.hint'); this.toastEl = this.el.querySelector('.toast'); this.info = this.el.querySelector('.info'); this.guia = this.el.querySelector('.guia');
@@ -52,7 +56,7 @@ class Player {
     if (m.player && m.player !== this) return this.say('¡Esa la está usando el otro jugador!');
     if (this.m) this.m.player = null;
     this.m = m; m.player = this; m.body.wakeUp && !m.fixed && m.body.wakeUp();
-    this.yaw = m.fixed ? 2.5 : heading(m.body); this.pitch = m.cam[1]; this.manual = 0; this.snap = true;
+    this.yaw = st.vista ? this.giro : m.fixed ? 2.5 : heading(m.body); this.pitch = m.cam[1]; this.manual = 0; this.snap = true;
     this.off = m.fixed ? { x: 12, z: 8 } : { x: 0, z: 0 };
     if (!m.fixed) { const h = heading(m.body), d = m.id === 'cemento' ? -7 : 7; this.off = { x: Math.sin(h) * d, z: Math.cos(h) * d }; }
     this.reversa = this.vuelta = 0; this.venia = true;
@@ -80,7 +84,7 @@ function asignar(i) {
   P.forEach((p, k) => { if (p.m && (L[k].m ? p.m !== L[k].m : ocupada(p.m, p.i))) { p.m.player = null; p.m = null; mueve.add(p); } });
   P.forEach((p, k) => { if (L[k].m) p.take(L[k].m, true); });
   for (const p of P) if (!p.m) p.take(machines.find((m) => !m.player && !ocupada(m, p.i)), true);
-  for (const p of cambia) { const y = leccion(p.i)?.m ? haciaObjetivo(p) : null; if (y !== null) { p.buscar = 1.6; p.yaw = y; } }
+  for (const p of cambia) { const y = leccion(p.i)?.m ? haciaObjetivo(p) : null; if (y !== null) { p.buscar = 1.6; if (!st.vista) p.yaw = y; } }
   mueve.forEach(congelar); drawBar();
 }
 // Suelta las teclas del que cambia, para que la máquina nueva no salga andando; el otro sigue como venía
@@ -100,7 +104,7 @@ function layout() {
   const w = st.n === 2 ? vw / 2 : vw;
   players.forEach((p, i) => {
     p.el.style.display = i < st.n ? 'block' : 'none'; p.el.style.left = i * w + 'px'; p.el.style.width = w + 'px';
-    p.vx = i * w; p.w = w; p.cam.aspect = w / vh; p.cam.fov = st.n === 2 ? 58 : 50; p.cam.updateProjectionMatrix();
+    p.vx = i * w; p.w = w; p.pers.aspect = w / vh; p.pers.fov = st.n === 2 ? 58 : 50; p.pers.updateProjectionMatrix();
   });
 }
 /* ---------- Entrada ---------- */
@@ -126,7 +130,7 @@ function soltar(i) { for (const s of [down, lanzado, hit]) for (const c of [...s
 addEventListener('blur', clearInput);
 document.addEventListener('visibilitychange', () => { if (document.hidden && st.started && !st.paused) pause(true); });
 addEventListener('contextmenu', (e) => e.preventDefault());
-const girarCamara = (p, dx, dy) => { p.yaw -= dx * 0.006; p.pitch = clamp(p.pitch + dy * 0.004, 0.12, 1.4); p.manual = 3; };
+const girarCamara = (p, dx, dy) => { if (st.vista) { p.yaw -= dx * 0.006; p.giro = diagonal(p.yaw); p.manual = 0.35; return; } p.yaw -= dx * 0.006; p.pitch = clamp(p.pitch + dy * 0.004, 0.12, 1.4); p.manual = 3; };
 const escalarZoom = (p, k) => { p.zoom = clamp(p.zoom * k, 0.6, 1.9); };
 function escucharMouse() {
 cv.addEventListener('pointerdown', (e) => { if (performance.now() - st.volvio < 400) return; /* segundo clic de un doble clic en el menú */ cv.setPointerCapture(e.pointerId); mouse.x = e.clientX; mouse.y = e.clientY; if (e.button === 0) { mouse.l = mouse.click = true; if (!delMouse().m?.fixed) delMouse().keysAim = false; } else mouse.r = true; });
@@ -211,7 +215,7 @@ function readInput(dt) {
   rueda(raton, dt);
   apuntarConTeclas(conTeclas, dt); for (const p of active()) apuntarTorre(p, dt);
   for (const p of active()) if (p.inp.click) p.quieto = false;
-  const cy = ax('KeyQ', 'KeyE'); if (cy) { a.yaw += cy * 1.9 * dt; a.manual = 3; congelarPorCamara(a); }
+  const cy = ax('KeyQ', 'KeyE'); if (st.vista) { const g = (hits('KeyQ') ? 1 : 0) - (hits('KeyE') ? 1 : 0); if (g) { a.giro = diagonal(a.giro + g * CUARTO); a.manual = 0; congelarPorCamara(a); } } else if (cy) { a.yaw += cy * 1.9 * dt; a.manual = 3; congelarPorCamara(a); }
   if (hits('KeyC')) { congelarPorCamara(a); a.zoom = a.zoom < 0.9 ? 1 : a.zoom < 1.2 ? 1.5 : 0.65; }
   for (let i = 0; i < machines.length; i++) if (hits('Digit' + (i + 1), 'Numpad' + (i + 1))) a.take(machines[i]);
   if (hits('KeyG')) moon();
@@ -228,10 +232,45 @@ function readInput(dt) {
 function moon() { st.moon = !st.moon; G.gravity = st.moon ? -4 : -20; ents.forEach((e) => e.mass && e.body.wakeUp()); active().forEach((p) => p.say(st.moon ? '¡Gravedad lunar!' : 'Gravedad normal')); menuText(); }
 
 /* ---------- Cámara y puntería ---------- */
+/* Vista desde arriba: cámara en diagonal que no gira con la máquina. Solo de a cuartos de vuelta */
+const BAJA = 0.56; // inclinación
+function camArriba(p, dt) {
+  const m = p.m, b = m.body.position, k = p.cam, mira = p.buscar > 0 || down.has(p.i ? 'Comma' : 'KeyV') || (st.n === 1 && down.has('Comma'));
+  if (p.buscar > 0) p.buscar -= dt;
+  if (p.manual <= 0) { const g = wrap(p.giro - p.yaw); p.yaw = Math.abs(g) < 0.002 ? p.giro : p.yaw + g * (1 - Math.exp(-7 * dt)); }
+  v3.set(b.x, b.y + 1, b.z); if (m.fixed) v3.set(3, 4, -3); if (m.crane) v3.lerp(m.hook, m.fixed ? 0.45 : 0.4);
+  const q = mira && hint([m]).at; if (q) { v3.set(q.x, 1, q.z); if (!p.miraba) congelarPorCamara(p); } p.miraba = !!q;
+  if (p.snap) p.focus.copy(v3); else p.focus.lerp(v3, 1 - Math.exp(-(q ? 5 : 9) * dt)); p.snap = false;
+  for (const s of G.shakes) p.shake = Math.max(p.shake || 0, s.a * clamp(1.3 - Math.hypot(s.x - p.focus.x, s.z - p.focus.z) / 40, 0, 1));
+  p.shake = (p.shake || 0) * Math.exp(-6 * dt);
+  const alto = Math.min(62, (m.fixed ? 42 : m.crane ? 34 : 25) * p.zoom * (st.n === 2 ? 1.25 : 1)), an = (alto * p.w) / vh, c = Math.cos(BAJA) * 150;
+  k.top = alto / 2; k.bottom = -alto / 2; k.right = an / 2; k.left = -an / 2; k.updateProjectionMatrix();
+  v3.copy(p.focus); v3.y += Math.sin(time * 61 + p.i) * p.shake; v3.x += Math.sin(time * 47) * p.shake * 0.6;
+  k.position.set(v3.x - Math.sin(p.yaw) * c, v3.y + Math.sin(BAJA) * 150, v3.z - Math.cos(p.yaw) * c); k.lookAt(v3); k.updateMatrixWorld();
+}
+// Marcas en el piso: un aro alrededor de cada máquina que se maneja (se ve también cuando algo la tapa) y, con carga en la grúa, el lugar donde caería
+const plano = (a, b, n, c) => { const o = new THREE.Mesh(new THREE.RingGeometry(a, b, n).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.9, depthWrite: false })); o.renderOrder = 8; o.visible = false; scene.add(o); return o; };
+players.forEach((p) => { p.aro = plano(3.1, 3.4, 40, p.i ? '#38d0f2' : '#ffe14d'); p.sombra = plano(0.82, 1, 4, '#ffffff'); p.sombra.material.depthTest = false; p.tapT = 0; });
+const toca = { x: 0, y: 0, z: 0, ent: null };
+function marcas(p, dt) {
+  const m = p.m, on = st.started && p.i < st.n && !!m, e = on && m.crane && m.cargo;
+  p.aro.visible = on && !!st.vista && !m.fixed && !m.carrier; p.sombra.visible = !!e && (!!st.vista || Q.lv === 0);
+  if (p.aro.visible) {
+    const b = m.body.position; p.aro.position.set(b.x, terrain.top(b.x, b.z, b.y) + 0.15, b.z);
+    if ((p.tapT -= dt) < 0) { p.tapT = 0.2; p.cam.getWorldDirection(dir); const d = (32 - b.y) / -dir.y; O.set(b.x - dir.x * d, 32, b.z - dir.z * d); castAim(O, dir, e ? [e.body] : [], toca); p.aro.material.depthTest = !(toca.ent && toca.ent !== m && toca.y > b.y + 1); }
+  }
+  if (p.sombra.visible) { const b = e.body.position; O.set(b.x, b.y, b.z); dir.set(0, -1, 0); castAim(O, dir, [e.body, m.body], toca); p.sombra.position.set(b.x, toca.y + 0.12, b.z); p.sombra.scale.setScalar(clamp(e.body.boundingRadius * 1.2, 1.8, 5.4)); p.sombra.rotation.y = heading(e.body) + Math.PI / 4; }
+}
+function cambiarVista() {
+  st.vista = 1 - st.vista; try { localStorage.setItem('vista', st.vista); } catch { /* sin guardado */ }
+  for (const p of active()) if (p.m) { p.yaw = st.vista ? p.giro : p.m.fixed ? 2.5 : heading(p.m.body); p.snap = true; p.manual = 0; updateCam(p, 0); }
+  congelarTodo(); menuText(); render();
+}
 const v3 = new THREE.Vector3(), dir = new THREE.Vector3(), O = new THREE.Vector3();
 function updateCam(p, dt) {
   const m = p.m, b = m.body.position;
   p.manual -= dt;
+  if (st.vista) return camArriba(p, dt);
   if (!m.fixed && Math.abs(m.v) > 0.7 && p.manual < 0 && m.body.quaternion.vmult(C.Vec3.UNIT_Y).y > 0.4) {
     // Marcha atrás sostenida: la cámara da la vuelta para ver a dónde va. Una maniobra corta no la mueve
     const atras = p.inp.t < 0 && m.v < 0, antes = p.reversa > 0.6;
@@ -271,7 +310,7 @@ function updateAim(p) {
   if (p.keysAim) { const b = m.body.position; O.set(b.x + p.off.x, 60, b.z + p.off.z); dir.set(0, -1, 0); if (!m.fixed) skip.push(byId.torre.body); }
   else {
     if (p.toque) { O.copy(p.toque.desde); dir.copy(p.toque.hacia); }
-    else { dir.set(((clamp(mouse.x, p.vx, p.vx + p.w) - p.vx) / p.w) * 2 - 1, -(mouse.y / vh) * 2 + 1, 0.5).unproject(p.cam).sub(p.cam.position).normalize(); O.copy(p.cam.position); }
+    else { dir.set(((clamp(mouse.x, p.vx, p.vx + p.w) - p.vx) / p.w) * 2 - 1, -(mouse.y / vh) * 2 + 1, 0.5).unproject(p.cam); if (st.vista) { O.copy(dir); p.cam.getWorldDirection(dir); O.addScaledVector(dir, (32 - O.y) / dir.y); } else { dir.sub(p.cam.position).normalize(); O.copy(p.cam.position); } }
     if (!m.fixed) skip.push(byId.torre.body);
   }
   castAim(O, dir, skip, p.aim);
@@ -381,7 +420,8 @@ function menuText() {
   $('#mM').hidden = st.n === 1; ajuste('#mM', `Jugador ${st.mouse + 1}`, st.mouse ? 'celeste' : 'amarillo', 'mouse');
   ajuste('#mS', ...(audio.on ? ['Prendido', 'verde', 'sonido'] : ['Apagado', 'gris', 'mudo']));
   ajuste('#mL', ...(st.moon ? ['Lunar', 'rojo', 'luna'] : ['Normal', 'verde', 'tierra']));
-  ajuste('#mQ', ...(Q.mode === 'auto' ? ['Automáticos', 'verde', 'graficos'] : [['Bajos', 'Medios', 'Altos'][Q.lv], 'amarillo', 'graficos' + Q.lv]));
+  ajuste('#mW', ...(st.vista ? ['Desde arriba', 'celeste', 'arriba'] : ['Normal', 'verde', 'camara'])); document.body.classList.toggle('arriba', !!st.vista);
+  ajuste('#mQ', ...(Q.mode === 'auto' ? ['Automáticos', 'verde', 'graficos'] : [['Mínimos', 'Bajos', 'Medios', 'Altos'][Q.lv], 'amarillo', 'graficos' + Math.max(0, Q.lv - 1)]));
 }
 $('#mM').onclick = pasarMouse;
 function pause(v) { if (!v) { st.volvio = performance.now(); congelarTodo(); if (TACTIL && st.started) pantallaCompleta(); } // al volver del navegador se había perdido
@@ -415,8 +455,8 @@ $('#menuB').onclick = (e) => { e.currentTarget.blur(); pause(true); };
 $('#cont').onclick = () => pause(false);
 $('#mP').onclick = () => { setPlayers(st.n === 1 ? 2 : 1); menuText(); };
 $('#mS').onclick = () => { audio.toggle(); menuText(); };
-$('#mL').onclick = moon;
-$('#mQ').onclick = () => { if (Q.mode === 'auto') { Q.mode = 'fijo'; Q.lv = 0; } else if (Q.lv < 2) Q.lv++; else Q.mode = 'auto'; applyQ(); menuText(); };
+$('#mL').onclick = moon; $('#mW').onclick = cambiarVista;
+$('#mQ').onclick = () => { if (Q.mode === 'auto') { Q.mode = 'fijo'; Q.lv = 0; } else if (Q.lv < 3) Q.lv++; else Q.mode = 'auto'; applyQ(); menuText(); };
 $('#mH').onclick = () => { machines.forEach(sendHome); pause(false); };
 $('#mR').onclick = () => { startObra(obra.n); pause(false); asignar(); };
 let borrar = 0;
@@ -449,6 +489,7 @@ function tick(dt) {
   if (!st.paused) {
     readInput(dt);
     for (const p of active()) { updateCam(p, dt); updateAim(p); }
+    players.forEach((p) => marcas(p, dt));
     G.shakes.length = 0;
     for (const m of machines) updateMachine(m, m.player, dt);
     acc = Math.min(acc + dt, DT * 3.01);
@@ -463,8 +504,12 @@ function tick(dt) {
   if (arrow.base) { arrow.position.set(arrow.base.x, arrow.base.y + 0.6 + Math.sin(time * 5) * 0.35, arrow.base.z); arrow.rotation.y = time * 2; }
   terrain.flush();
 }
-const intro = new THREE.PerspectiveCamera(50, 1, 0.3, 380);
+const intro = new THREE.PerspectiveCamera(50, 1, 0.3, 380), niebla = scene.fog, cielo = scene.background, pasto = new THREE.Color('#7cc65a');
 function render() {
+  const arriba = st.started && !!st.vista; scene.fog = arriba || Q.lv === 0 ? null : niebla; scene.background = arriba ? pasto : cielo; fondo(arriba ? 0 : Q.lv === 0 ? 1 : 2);
+  Q.lv === 0 ? conSimples(scene, pintar) : pintar();
+}
+function pintar() {
   if (!st.started) {
     const a = time * 0.12 + 0.7; intro.aspect = vw / vh; intro.updateProjectionMatrix(); intro.position.set(Math.sin(a) * 42, 21, Math.cos(a) * 42); intro.lookAt(2, 4, -2);
     renderer.setScissorTest(false); renderer.setViewport(0, 0, vw, vh); renderer.render(scene, intro); return;
@@ -480,32 +525,39 @@ function render() {
 }
 let last = 0, ft = 0, fn = 0;
 // En la pantalla de inicio se mide la velocidad: si la compu o el celular no llega, arranca con gráficos más bajos y avisa
-const muestras = []; let aviso = false;
-const NIVELES = ['bajos', 'medios'];
+const muestras = []; let aviso = false, medido = false, suma = 0, oculta = 0;
+// Al volver de otra pestaña o de la compu suspendida, el primer cuadro parece eterno: no cuenta
+document.addEventListener('visibilitychange', () => { oculta = 2; });
+const volviste = () => oculta > 0 && oculta-- > 0;
+function bajar(med, lv) { if (lv >= Q.lv) return; Q.lv = lv; Q.prev = med; aviso = true; if (!lv) recordar(true); applyQ(); }
+const NIVELES = ['mínimos', 'bajos', 'medios'], nivel = (s) => (s > 1 / 12 ? 0 : s > 1 / 26 ? 1 : 2); // según lo que tarda cada cuadro
 function medirInicio(raw) {
-  if (muestras.length >= 60 || document.hidden || raw > 0.5) return;
-  muestras.push(raw); if (muestras.length < 60) return;
-  const med = muestras.slice(15).sort((a, b) => a - b)[22]; // sin los primeros cuadros, que siempre son lentos
-  if (med > 1 / 38) { Q.lv = med > 1 / 26 ? 0 : 1; Q.prev = med; aviso = true; applyQ(); }
+  if (medido || document.hidden || volviste()) return;
+  // Alcanzan 60 cuadros o 5 segundos: en una compu muy lenta no se puede esperar más
+  muestras.push(raw); suma += raw; if (muestras.length < 60 && (suma < 5 || muestras.length < 4)) return;
+  medido = true; const m = muestras.slice(Math.min(15, muestras.length >> 1)).sort((a, b) => a - b), med = m[m.length >> 1]; // sin los primeros cuadros, que siempre son lentos
+  if (med > (Q.lv ? 1 / 38 : 1 / 28)) { bajar(med, nivel(med)); if (Q.lv === 0 && !sinPlaca && !recordado && recordar(true)) location.reload(); } // el suavizado de bordes solo se saca al cargar la página; todavía no se empezó a jugar
+  else if (Q.lv === 0 && !sinPlaca) { Q.lv = med < 1 / 50 ? 3 : 1; recordar(false); applyQ(); } // ahora sí da: por ejemplo, se arregló la placa
 }
 let avisoT = 0;
 function avisarCalidad(dt) {
   if (!aviso || st.paused) return;
   if ((avisoT += dt) < 2.6) return; // después del cartel de la misión
-  aviso = false; if (Q.mode === 'auto' && Q.lv < 2) active().forEach((p) => p.say(`Puse gráficos ${NIVELES[Q.lv]} para que ande más fluido. Se cambia en el menú`));
+  aviso = false; if (Q.mode === 'auto' && Q.lv < 3) active().forEach((p) => p.say(`Puse gráficos ${NIVELES[Q.lv]} para que ande más fluido. Se cambia en el menú`));
 }
 function loop(t) {
   requestAnimationFrame(loop);
   const raw = (t - last) / 1000; last = t;
   if (raw <= 0) return;
-  tick(Math.min(raw, 0.05)); render();
+  // Con pocos cuadros por segundo se avanza de a varios pasos, para que no se vea en cámara lenta
+  let r = Math.min(raw, Q.lv === 0 ? 0.15 : 0.05); do { tick(Math.min(r, 0.05)); r -= 0.05; } while (r > 0.001); render();
   if (!st.started && Q.mode === 'auto') medirInicio(raw);
   avisarCalidad(raw);
-  if (Q.mode === 'auto' && st.started && raw < 0.3) { ft += raw; if (++fn >= 90) {
+  if (Q.mode === 'auto' && st.started && !volviste() && raw < 5) { ft += Math.min(raw, 1.5); /* un tirón suelto no alcanza para bajar */ if (++fn >= 90 || (ft > 6 && fn > 3)) {
     const avg = ft / fn; ft = fn = 0;
     // Si bajar la calidad no mejoró nada, la vuelve a subir y no insiste
-    if (Q.prev && avg > Q.prev * 0.88) { Q.lv = Math.min(2, Q.lv + 1); Q.stop = true; applyQ(); }
-    else if (!Q.stop && avg > 1 / 38 && Q.lv > 0) { Q.lv = avg > 1 / 26 ? 0 : Q.lv - 1; aviso = true; avisoT = 2; Q.prev = avg; applyQ(); return; }
+    if (Q.prev && avg > Q.prev * 0.88) { Q.lv = Math.min(3, Q.lv + 1); if (Q.lv === 1) recordar(false); Q.stop = true; applyQ(); }
+    else if (!Q.stop && avg > 1 / 38 && Q.lv > 0) { avisoT = 2; bajar(avg, Math.min(Q.lv - 1, nivel(avg))); return; }
     Q.prev = 0;
   } }
 }

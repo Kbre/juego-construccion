@@ -53,4 +53,6 @@ export function sortear(scene, tipo = paisajes[(Math.random() * paisajes.length)
   actual = hechos[tipo] || (hechos[tipo] = crear(scene, tipo)); actual.visible = true;
   return tipo;
 }
+// Cuánto se dibuja: 0 nada (vista desde arriba), 1 solo lo más cercano (gráficos mínimos), 2 todo
+export const fondo = (n) => { if (!actual) return; actual.visible = n > 0; actual.children.forEach((c, i, L) => { c.visible = n > 1 || i === L.length - 1; }); };
 export const moverNubes = (t) => { if (actual) actual.userData.nubes.rotation.y = t * 0.004; };

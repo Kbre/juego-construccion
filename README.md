@@ -47,6 +47,10 @@ La grúa torre aguanta los golpes comunes. Con varios choques a turbo se cae y s
 
 G: gravedad lunar. Esc: menú (sumar jugador, sonido, gráficos).
 
+**Vista** (en el menú): normal o desde arriba, en diagonal, como en los juegos de estrategia. Desde arriba la cámara no gira con la máquina: Q y E la giran de a un cuarto de vuelta. Con la grúa cargada, un cuadro blanco en el piso marca dónde caería la carga.
+
+**Computadoras viejas**: el juego mide la velocidad al empezar y, si no alcanza, baja los gráficos solo (mínimos, bajos, medios, altos). Los mínimos están pensados para máquinas sin placa de video y andan mejor con la vista desde arriba.
+
 ## Para modificarlo
 `npm install` y `npm run build` regeneran `Jugar.html` (y su copia `index.html`, la de la versión web) desde `src/`. `npm run dev` lo sirve en http://localhost:5178.
 `prueba.js` es un robot que juega solo, para probar cambios desde la consola del navegador.
